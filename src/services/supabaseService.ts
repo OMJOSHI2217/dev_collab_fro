@@ -223,6 +223,65 @@ export const supabaseService = {
       body: JSON.stringify({ status })
     });
     return res.json();
+  },
+
+  // Update User Profile
+  async updateProfile(id: string, updates: Partial<User>) {
+    const payload: any = { updated_at: new Date().toISOString() };
+    if (updates.name !== undefined) payload.name = updates.name;
+    if (updates.username !== undefined) payload.username = updates.username;
+    if (updates.avatar !== undefined) payload.avatar = updates.avatar;
+    if (updates.phone !== undefined) payload.phone = updates.phone;
+    if (updates.role !== undefined) payload.role = updates.role;
+    if (updates.specialization !== undefined) payload.specialization = updates.specialization;
+    if (updates.experienceLevel !== undefined) payload.experience_level = updates.experienceLevel;
+    if (updates.yearsOfExperience !== undefined) payload.years_of_experience = updates.yearsOfExperience;
+    if (updates.bio !== undefined) payload.bio = updates.bio;
+    if (updates.city !== undefined) payload.city = updates.city;
+    if (updates.country !== undefined) payload.country = updates.country;
+    if (updates.availability !== undefined) payload.availability = updates.availability;
+    if (updates.socialLinks !== undefined) payload.social_links = updates.socialLinks;
+    if (updates.privacy !== undefined) payload.privacy = updates.privacy;
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/users?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: supabaseHeaders(),
+      body: JSON.stringify(payload)
+    });
+
+    // If skills were updated, sync user_skills table
+    if (Array.isArray(updates.skills)) {
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/user_skills?user_id=eq.${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: supabaseHeaders()
+        });
+        if (updates.skills.length > 0) {
+          const skillRows = updates.skills.map((s: string) => ({
+            id: `usk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            user_id: id,
+            skill_name: s
+          }));
+          await fetch(`${SUPABASE_URL}/rest/v1/user_skills`, {
+            method: 'POST',
+            headers: supabaseHeaders(),
+            body: JSON.stringify(skillRows)
+          });
+        }
+      } catch {}
+    }
+
+    return { success: res.ok };
+  },
+
+  // Update Avatar
+  async updateAvatar(id: string, avatar: string) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/users?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: supabaseHeaders(),
+      body: JSON.stringify({ avatar, updated_at: new Date().toISOString() })
+    });
+    return { success: res.ok };
   }
 };
 

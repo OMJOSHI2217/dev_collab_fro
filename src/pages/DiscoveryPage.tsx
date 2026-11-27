@@ -94,8 +94,8 @@ export const DiscoveryPage: React.FC = () => {
         const matchesUsername = dev.username.toLowerCase().includes(q);
         const matchesRole = dev.role.toLowerCase().includes(q);
         const matchesBio = dev.bio.toLowerCase().includes(q);
-        const matchesLocation = `${dev.city} ${dev.country}`.toLowerCase().includes(q);
-        const matchesSkills = dev.skills.some(s => s.toLowerCase().includes(q));
+        const matchesLocation = `${dev.city || ''} ${dev.country || ''}`.toLowerCase().includes(q);
+        const matchesSkills = dev.skills && dev.skills.some(s => s.toLowerCase().includes(q));
 
         if (!matchesName && !matchesUsername && !matchesRole && !matchesBio && !matchesLocation && !matchesSkills) {
           return false;
@@ -115,15 +115,26 @@ export const DiscoveryPage: React.FC = () => {
       }
 
       // Skill filter
-      if (selectedSkill !== 'all' && !dev.skills.includes(selectedSkill)) {
+      if (selectedSkill !== 'all' && (!dev.skills || !dev.skills.includes(selectedSkill))) {
         return false;
       }
 
-      // Location filter
+      // Location filter (flexible city & country matching)
       if (selectedLocation !== 'all') {
         const target = selectedLocation.trim().toLowerCase();
-        const cityMatch = dev.city && dev.city.trim().toLowerCase() === target;
-        const countryMatch = dev.country && dev.country.trim().toLowerCase() === target;
+        const devCity = (dev.city || '').trim().toLowerCase();
+        const devCountry = (dev.country || '').trim().toLowerCase();
+        
+        const cityMatch = devCity.length > 0 && (
+          devCity === target || 
+          devCity.includes(target) || 
+          target.includes(devCity)
+        );
+        const countryMatch = devCountry.length > 0 && (
+          devCountry === target || 
+          devCountry.includes(target) || 
+          target.includes(devCountry)
+        );
         if (!cityMatch && !countryMatch) {
           return false;
         }

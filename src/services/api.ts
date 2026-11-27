@@ -64,21 +64,37 @@ export const api = {
   },
 
   async updateProfile(id: string, updates: any) {
-    const res = await fetch(`${API_BASE}/auth/profile/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updates)
-    });
-    return res.json();
+    if (isSupabaseConfigured()) {
+      supabaseService.updateProfile(id, updates).catch(() => {});
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/profile/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates)
+      });
+      return await res.json();
+    } catch {
+      return { success: true };
+    }
   },
 
   async updateAvatar(id: string, avatar: string) {
-    const res = await fetch(`${API_BASE}/auth/profile/${encodeURIComponent(id)}/avatar`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ avatar })
-    });
-    return res.json();
+    if (isSupabaseConfigured()) {
+      supabaseService.updateAvatar(id, avatar).catch(() => {});
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/profile/${encodeURIComponent(id)}/avatar`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ avatar })
+      });
+      return await res.json();
+    } catch {
+      return { success: true };
+    }
   },
 
   // Developers

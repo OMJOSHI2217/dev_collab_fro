@@ -162,12 +162,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [pendingAuthEmail, setPendingAuthEmail] = useState<string>('');
   const [isBackendConnected, setIsBackendConnected] = useState<boolean>(false);
 
-  // Check MySQL Backend connectivity on startup
+  // Check Backend connectivity on startup (MySQL or Supabase)
   useEffect(() => {
     checkBackendHealth().then(health => {
-      if (health?.mysqlConnected) {
+      const isConnected = Boolean(health?.mysqlConnected || health?.supabaseConnected);
+      if (isConnected) {
         setIsBackendConnected(true);
-        addToast('Connected to MySQL backend database! 🗄️', 'success');
+        const dbLabel = health?.mysqlConnected ? 'MySQL backend database' : 'Supabase database';
+        addToast(`Connected to ${dbLabel}! 🗄️`, 'success');
 
         api.getDevelopers().then(res => {
           if (res?.developers?.length > 0) setDevelopers(res.developers);
