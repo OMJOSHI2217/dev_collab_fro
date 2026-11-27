@@ -1,0 +1,269 @@
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/env';
+import { User, Project, ConnectionRequest } from '../types';
+
+export const isSupabaseConfigured = (): boolean => {
+  return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.includes('your-project-id'));
+};
+
+const supabaseHeaders = () => ({
+  'Content-Type': 'application/json',
+  apikey: SUPABASE_ANON_KEY,
+  Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  Prefer: 'return=representation'
+});
+
+export const supabaseService = {
+  // Check Supabase Health
+  async checkHealth(): Promise<boolean> {
+    if (!isSupabaseConfigured()) return false;
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/users?select=id&limit=1`, {
+        headers: supabaseHeaders(),
+        signal: AbortSignal.timeout(3000)
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  // Auth: Login
+  async login(emailOrUsername: string, password?: string): Promise<{ user: User }> {
+    const clean = emailOrUsername.trim();
+    const query = clean.includes('@') 
+      ? `email=eq.${encodeURIComponent(clean.toLowerCase())}`
+      : `username=eq.${encodeURIComponent(clean)}`;
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/users?select=*,user_skills(*)&${query}`, {
+      headers: supabaseHeaders()
+    });
+    const users = await res.json();
+    if (!res.ok || !users || users.length === 0) {
+      throw new Error('No developer account found with these credentials.');
+    }
+    const userRow = users[0];
+    if (password && userRow.password && userRow.password !== password) {
+      throw new Error('Incorrect password. Please verify your credentials.');
+    }
+
+    return { user: formatSupabaseUser(userRow) };
+  },
+
+  // Auth: Register
+  async register(data: any): Promise<{ user: User }> {
+    const userId = `user_${Date.now()}`;
+    const newUser = {
+      id: userId,
+      name: data.name,
+      username: data.username,
+      email: data.email,
+      password: data.password || '',
+      phone: data.phone || null,
+      avatar: data.avatar || null,
+      role: data.role || 'Fullstack Developer',
+      specialization: data.specialization || 'Fullstack Engineering & Cloud',
+      experience_level: data.experienceLevel || 'Mid-Level (2-5 yrs)',
+      years_of_experience: data.yearsOfExperience || 2,
+      bio: data.bio || '',
+      city: data.city || '',
+      country: data.country || '',
+      availability: 'Full-Time Available',
+      social_links: data.socialLinks || {},
+      privacy: data.privacy || {
+        profileVisibility: 'public',
+        showExactLocation: true,
+        showSocialLinksPublicly: true,
+        showPhoneToConnections: true,
+        allowProjectInvites: true,
+        showOnlineStatus: true
+      },
+      projects_count: 0,
+      connections_count: 0,
+      compatibility_score: 85,
+      is_online: true
+    };
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/users`, {
+      method: 'POST',
+      headers: supabaseHeaders(),
+      body: JSON.stringify(newUser)
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.message || 'Supabase registration failed');
+    }
+
+    const inserted = await res.json();
+    return { user: formatSupabaseUser(inserted[0] || newUser) };
+  },
+
+  // Developers list
+  async getDevelopers(): Promise<{ developers: User[] }> {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/users?select=*,user_skills(*)&order=created_at.desc`, {
+      headers: supabaseHeaders()
+    });
+    if (!res.ok) return { developers: [] };
+    const rows = await res.json();
+    return { developers: rows.map(formatSupabaseUser) };
+  },
+
+  // Projects list
+  async getProjects(): Promise<{ projects: Project[] }> {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/projects?select=*,users(*)&order=created_at.desc`, {
+      headers: supabaseHeaders()
+    });
+    if (!res.ok) return { projects: [] };
+    const rows = await res.json();
+    const projects: Project[] = rows.map((p: any) => ({
+      id: p.id,
+      title: p.title,
+      tagline: p.tagline || '',
+      description: p.description || '',
+      goals: p.goals || [],
+      technologies: p.technologies || [],
+      ownerId: p.owner_id,
+      owner: p.users ? formatSupabaseUser(p.users) : {
+        id: p.owner_id,
+        name: 'Maintainer',
+        username: 'dev',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+        role: 'Fullstack Developer'
+      } as any,
+      contributors: [],
+      status: p.status || 'Recruiting Collaborators',
+      visibility: p.visibility || 'public',
+      githubRepo: p.github_repo,
+      openRolesNeeded: p.open_roles_needed || [],
+      estimatedDuration: p.estimated_duration || '2-3 months',
+      liveUrl: p.live_url,
+      applicationsCount: p.applications_count || 0,
+      createdAt: p.created_at ? new Date(p.created_at).toLocaleDateString() : 'Recently',
+      updatedAt: 'Just now'
+    }));
+    return { projects };
+  },
+
+  // Connection Requests
+  async getConnectionRequests(userId: string): Promise<{ requests: ConnectionRequest[] }> {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/connection_requests?or=(from_user_id.eq.${userId},to_user_id.eq.${userId})&order=created_at.desc`,
+      { headers: supabaseHeaders() }
+    );
+    if (!res.ok) return { requests: [] };
+    const rows = await res.json();
+
+    // Fetch related users to populate fromUser & toUser
+    const userIds = Array.from(new Set(rows.flatMap((r: any) => [r.from_user_id, r.to_user_id])));
+    let userMap: Record<string, User> = {};
+    if (userIds.length > 0) {
+      const uRes = await fetch(`${SUPABASE_URL}/rest/v1/users?id=in.(${userIds.join(',')})&select=*,user_skills(*)`, {
+        headers: supabaseHeaders()
+      });
+      if (uRes.ok) {
+        const uRows = await uRes.json();
+        uRows.forEach((u: any) => {
+          userMap[u.id] = formatSupabaseUser(u);
+        });
+      }
+    }
+
+    const requests: ConnectionRequest[] = rows.map((r: any) => ({
+      id: r.id,
+      fromUserId: r.from_user_id,
+      toUserId: r.to_user_id,
+      fromUser: userMap[r.from_user_id] || {
+        id: r.from_user_id,
+        name: 'Developer',
+        username: 'dev',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+        role: 'Developer',
+        skills: ['TypeScript']
+      } as any,
+      toUser: userMap[r.to_user_id] || {
+        id: r.to_user_id,
+        name: 'Developer',
+        username: 'dev',
+        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250',
+        role: 'Developer',
+        skills: ['React']
+      } as any,
+      status: r.status,
+      message: r.message,
+      projectInterest: r.project_interest,
+      createdAt: r.created_at ? new Date(r.created_at).toLocaleDateString() : 'Just now'
+    }));
+
+    return { requests };
+  },
+
+  // Send Connection Request
+  async sendConnectionRequest(data: { fromUserId: string; toUserId: string; message?: string; projectInterest?: string }) {
+    const id = `req_${Date.now()}`;
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/connection_requests`, {
+      method: 'POST',
+      headers: supabaseHeaders(),
+      body: JSON.stringify({
+        id,
+        from_user_id: data.fromUserId,
+        to_user_id: data.toUserId,
+        status: 'pending',
+        message: data.message || '',
+        project_interest: data.projectInterest || null
+      })
+    });
+    return res.json();
+  },
+
+  // Update Request status
+  async updateConnectionRequest(id: string, status: 'accepted' | 'declined') {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/connection_requests?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: supabaseHeaders(),
+      body: JSON.stringify({ status })
+    });
+    return res.json();
+  }
+};
+
+function formatSupabaseUser(u: any): User {
+  const skills = Array.isArray(u.user_skills)
+    ? u.user_skills.map((s: any) => s.skill_name)
+    : Array.isArray(u.skills) ? u.skills : ['TypeScript', 'React', 'Node.js'];
+
+  return {
+    id: u.id,
+    name: u.name,
+    username: u.username,
+    email: u.email,
+    phone: u.phone || undefined,
+    avatar: u.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+    role: u.role || 'Fullstack Developer',
+    specialization: u.specialization || 'Fullstack Architecture',
+    experienceLevel: u.experience_level || 'Mid-Level (2-5 yrs)',
+    yearsOfExperience: u.years_of_experience || 3,
+    bio: u.bio || '',
+    city: u.city || '',
+    country: u.country || '',
+    skills,
+    preferredCollaboratorRoles: Array.isArray(u.preferred_collaborator_roles)
+      ? u.preferred_collaborator_roles
+      : ['Frontend Developer', 'Backend Developer'],
+    availability: u.availability || 'Full-Time Available',
+    socialLinks: u.social_links || {},
+    privacy: u.privacy || {
+      profileVisibility: 'public',
+      showExactLocation: true,
+      showSocialLinksPublicly: true,
+      showPhoneToConnections: true,
+      allowProjectInvites: true,
+      showOnlineStatus: true
+    },
+    projectsCount: u.projects_count || 0,
+    connectionsCount: u.connections_count || 0,
+    compatibilityScore: u.compatibility_score || 85,
+    joinedDate: u.created_at ? new Date(u.created_at).toLocaleDateString() : 'Recently',
+    isOnline: Boolean(u.is_online),
+    lastActive: u.last_active || 'Recently'
+  };
+}

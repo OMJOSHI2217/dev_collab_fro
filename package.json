@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "server": "npm --prefix server run dev",
     "db:setup": "npm --prefix server run db:setup",
-    "db:seed": "npm --prefix server run db:seed"
+    "db:seed": "npm --prefix server run db:seed",
+    "db:check": "npm --prefix server run db:check"
   },
   "dependencies": {
     "clsx": "^2.1.1",

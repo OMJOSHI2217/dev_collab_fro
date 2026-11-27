@@ -11,6 +11,8 @@ export default defineConfig({
     include: ['react', 'react-dom', 'lucide-react']
   },
   server: {
+    host: true,
+    port: 5173,
     proxy: {
       '/api': {
         target: 'http://localhost:5000',

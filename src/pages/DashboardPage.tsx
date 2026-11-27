@@ -12,7 +12,8 @@ import {
   Flame,
   ShieldCheck,
   Compass,
-  Laptop
+  Laptop,
+  MapPin
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
@@ -52,9 +53,13 @@ export const DashboardPage: React.FC = () => {
   const connectedDevelopers = developers.filter(d => connectedUserIds.includes(d.id));
 
   // Intelligent Priority Matching: 1st preference for complementary + near my location
-  const recommendedDevelopers = developers.filter(d => 
-    d.id !== currentUser.id && !connectedUserIds.includes(d.id)
-  ).sort((a, b) => {
+  const recommendedDevelopers = developers.filter(d => {
+    const isSelf = 
+      d.id === currentUser.id || 
+      (d.email && currentUser.email && d.email.toLowerCase() === currentUser.email.toLowerCase()) ||
+      (d.username && currentUser.username && d.username.toLowerCase() === currentUser.username.toLowerCase());
+    return !isSelf && !connectedUserIds.includes(d.id);
+  }).sort((a, b) => {
     const matchA = calculateDeveloperMatch(a, currentUser);
     const matchB = calculateDeveloperMatch(b, currentUser);
     if (matchA.matchTier !== matchB.matchTier) return matchA.matchTier - matchB.matchTier;
@@ -62,7 +67,35 @@ export const DashboardPage: React.FC = () => {
   }).slice(0, 3);
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-6 sm:space-y-8 pb-12">
+
+      {/* Complete Profile Alert Banner if Location / Skills Incomplete */}
+      {(!currentUser.city?.trim() || !currentUser.skills?.length || !currentUser.bio?.trim()) && (
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-teal-500/10 via-emerald-500/10 to-indigo-500/10 border border-teal-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm animate-in fade-in">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5">
+              <MapPin className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Complete Your Profile to Discover Nearby Developers
+              </h4>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                Add your city, country, and tech stack so we can connect you with engineers near your location.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            className="shrink-0"
+            icon={<MapPin className="w-4 h-4" />}
+            onClick={() => setCurrentView('onboarding')}
+          >
+            Complete Profile Now
+          </Button>
+        </div>
+      )}
       
       {/* Personalized Welcome Banner */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-900/40 via-slate-900 to-indigo-950/40 border border-teal-500/20 p-6 sm:p-8">

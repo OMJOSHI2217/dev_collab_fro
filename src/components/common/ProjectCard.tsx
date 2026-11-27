@@ -174,12 +174,12 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
       </div>
 
       {/* Footer info & CTA */}
-      <div className="pt-3.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="pt-3.5 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
           <img
             src={project.owner.avatar}
             alt={project.owner.name}
-            className="w-6 h-6 rounded-full object-cover ring-1 ring-slate-300 dark:ring-slate-700"
+            className="w-6 h-6 rounded-full object-cover ring-1 ring-slate-300 dark:ring-slate-700 shrink-0"
           />
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-slate-800 dark:text-slate-200 truncate">
@@ -189,7 +189,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ project }) => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {/* Git Repository Link */}
           <Button
             size="sm"

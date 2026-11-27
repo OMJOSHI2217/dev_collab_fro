@@ -11,7 +11,7 @@ export const ProjectApplyModal: React.FC = () => {
 
   const [selectedRole, setSelectedRole] = useState<RoleType | ''>('');
   const [note, setNote] = useState('');
-  const [portfolioLink, setPortfolioLink] = useState(currentUser.socialLinks.portfolio || currentUser.socialLinks.github || '');
+  const [portfolioLink, setPortfolioLink] = useState(currentUser?.socialLinks?.portfolio || currentUser?.socialLinks?.github || '');
 
   if (!projectApplyModalProject) return null;
 

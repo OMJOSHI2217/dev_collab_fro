@@ -30,13 +30,15 @@ import {
   UserPlus,
   UserCheck,
   Layers,
-  Hash
+  Hash,
+  ArrowLeft
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Message, MessageAttachment, RoleType } from '../types';
+import { GIT_SERVER_URL } from '../config/env';
 
 export const MessagesPage: React.FC = () => {
   const {
@@ -59,6 +61,7 @@ export const MessagesPage: React.FC = () => {
   const [messageText, setMessageText] = useState('');
   const [conversationSearch, setConversationSearch] = useState('');
   const [chatFilterTab, setChatFilterTab] = useState<'all' | 'projects' | 'direct'>('all');
+  const [mobileShowChat, setMobileShowChat] = useState(false);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [showPersonalGitMenu, setShowPersonalGitMenu] = useState(false);
   const [showRepoModal, setShowRepoModal] = useState(false);
@@ -151,7 +154,7 @@ export const MessagesPage: React.FC = () => {
     <div className="h-[calc(100vh-8.5rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden flex flex-col md:flex-row">
 
       {/* Left Pane: Conversations List */}
-      <div className="w-full md:w-80 lg:w-96 border-r border-slate-200 dark:border-slate-800 flex flex-col h-full bg-slate-50/50 dark:bg-slate-950/40 shrink-0">
+      <div className={`${mobileShowChat ? 'hidden md:flex' : 'flex'} w-full md:w-80 lg:w-96 border-r border-slate-200 dark:border-slate-800 flex-col h-full bg-slate-50/50 dark:bg-slate-950/40 shrink-0`}>
 
         {/* Header, Search & Category Tabs */}
         <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
@@ -224,7 +227,10 @@ export const MessagesPage: React.FC = () => {
             return (
               <div
                 key={conv.id}
-                onClick={() => setActiveConversationId(conv.id)}
+                onClick={() => {
+                  setActiveConversationId(conv.id);
+                  setMobileShowChat(true);
+                }}
                 className={`p-3.5 flex items-start gap-3 transition-colors cursor-pointer ${isSelected
                     ? 'bg-teal-500/10 dark:bg-teal-500/15 border-l-4 border-teal-500'
                     : 'hover:bg-slate-100/60 dark:hover:bg-slate-800/40'
@@ -287,12 +293,21 @@ export const MessagesPage: React.FC = () => {
 
       {/* Right Pane: Chat Canvas */}
       {activeConversation ? (
-        <div className="flex-1 flex flex-col h-full bg-white dark:bg-slate-900">
+        <div className={`${!mobileShowChat ? 'hidden md:flex' : 'flex'} flex-1 flex-col h-full bg-white dark:bg-slate-900`}>
 
           {/* Chat Header */}
           <div className="p-3.5 sm:px-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 z-10">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="relative">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileShowChat(false)}
+                className="md:hidden p-1.5 -ml-1 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                title="Back to conversations"
+                aria-label="Back to conversations list"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div className="relative shrink-0">
                 {activeConversation.type === 'project' ? (
                   <div className="w-10 h-10 rounded-xl bg-teal-500/15 border border-teal-500/30 text-teal-600 dark:text-teal-400 flex items-center justify-center shadow-sm shrink-0">
                     <FolderGit2 className="w-5 h-5" />
@@ -444,12 +459,12 @@ export const MessagesPage: React.FC = () => {
                               const att: MessageAttachment = {
                                 type: 'repo',
                                 title: 'alexrivera_dev/devpulse-engine',
-                                url: 'http://localhost:5000/git/alexrivera_dev/devpulse-engine.git',
+                                url: `${GIT_SERVER_URL}/alexrivera_dev/devpulse-engine.git`,
                                 language: 'Go / TypeScript'
                               };
                               sendMessage(
                                 activeConversation.id,
-                                `Hey @${activeConversation.participant.username || activeConversation.participant.name}, here is our repository to review: alexrivera_dev/devpulse-engine. Clone command: git clone http://localhost:5000/git/alexrivera_dev/devpulse-engine.git`,
+                                `Hey @${activeConversation.participant.username || activeConversation.participant.name}, here is our repository to review: alexrivera_dev/devpulse-engine. Clone command: git clone ${GIT_SERVER_URL}/alexrivera_dev/devpulse-engine.git`,
                                 [att]
                               );
                             }}

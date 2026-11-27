@@ -27,11 +27,18 @@ import { ProjectHistoryPage } from './pages/ProjectHistoryPage';
 import { ProfileSettingsPage } from './pages/ProfileSettingsPage';
 
 const AppContent: React.FC = () => {
-  const { currentView, isAuthenticated } = useApp();
+  const { currentView, setCurrentView, isAuthenticated } = useApp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Authentication & Public Flow pages
   const isAuthView = ['login', 'register', 'verify_otp', 'forgot_password', 'reset_password'].includes(currentView);
+
+  // Auto-redirect: If user is authenticated, do not show auth pages (login/register)
+  React.useEffect(() => {
+    if (isAuthenticated && isAuthView) {
+      setCurrentView('dashboard');
+    }
+  }, [isAuthenticated, isAuthView, setCurrentView]);
 
   const renderCurrentView = () => {
     switch (currentView) {
@@ -71,12 +78,12 @@ const AppContent: React.FC = () => {
   // Full-width pages without sidebar: landing, auth flows, onboarding
   if (currentView === 'landing' || isAuthView || currentView === 'onboarding') {
     return (
-      <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-x-hidden w-full">
         <Navbar
           mobileMenuOpen={mobileMenuOpen}
           onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)}
         />
-        <main className="flex-1">
+        <main className="flex-1 w-full overflow-x-hidden">
           {renderCurrentView()}
         </main>
         {currentView === 'landing' && <Footer />}
@@ -94,19 +101,19 @@ const AppContent: React.FC = () => {
 
   // Authenticated workspace with sidebar layout
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-x-hidden w-full">
       <Navbar
         mobileMenuOpen={mobileMenuOpen}
         onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)}
       />
 
-      <div className="flex-1 flex w-full">
+      <div className="flex-1 flex w-full min-w-0 overflow-x-hidden">
         <Sidebar
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
-        <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 w-full">
+        <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 w-full overflow-x-hidden">
           {renderCurrentView()}
         </main>
       </div>

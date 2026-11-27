@@ -16,7 +16,8 @@ import {
   Linkedin,
   Phone,
   Camera,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Compass
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
@@ -24,6 +25,7 @@ import { Input, Textarea } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
 import { SkillTag } from '../components/ui/SkillTag';
 import { RoleType, ExperienceLevel, Availability, User } from '../types';
+import { getInitialsAvatar } from '../utils/avatar';
 
 export const OnboardingPage: React.FC = () => {
   const { currentUser, updateCurrentUser, setCurrentView, addToast } = useApp();
@@ -32,25 +34,29 @@ export const OnboardingPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Form states initialized with currentUser
-  const [name, setName] = useState(currentUser.name || 'Alex Rivera');
-  const [username, setUsername] = useState(currentUser.username || 'alexrivera_dev');
-  const [avatar, setAvatar] = useState(currentUser.avatar);
-  const [phone, setPhone] = useState(currentUser.phone || '+1 (415) 892-3490');
-  const [role, setRole] = useState<RoleType>(currentUser.role || 'Backend Developer');
-  const [specialization, setSpecialization] = useState(currentUser.specialization || 'Distributed Systems & Real-Time APIs');
-  const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>(currentUser.experienceLevel || 'Senior (5-8 yrs)');
-  const [yearsOfExperience, setYearsOfExperience] = useState<number>(currentUser.yearsOfExperience || 6);
+  const [name, setName] = useState(currentUser.name || '');
+  const [username, setUsername] = useState(currentUser.username || '');
+  const [avatar, setAvatar] = useState(
+    currentUser.avatar && !currentUser.avatar.includes('photo-1534528741775-53994a69daeb')
+      ? currentUser.avatar
+      : getInitialsAvatar(currentUser.name || 'Developer')
+  );
+  const [phone, setPhone] = useState(currentUser.phone || '');
+  const [role, setRole] = useState<RoleType>(currentUser.role || 'Fullstack Developer');
+  const [specialization, setSpecialization] = useState(currentUser.specialization || '');
+  const [experienceLevel, setExperienceLevel] = useState<ExperienceLevel>(currentUser.experienceLevel || 'Mid-Level (2-5 yrs)');
+  const [yearsOfExperience, setYearsOfExperience] = useState<number>(currentUser.yearsOfExperience || 1);
   const [bio, setBio] = useState(currentUser.bio || '');
-  const [city, setCity] = useState(currentUser.city || 'San Francisco');
-  const [country, setCountry] = useState(currentUser.country || 'United States');
-  const [skills, setSkills] = useState<string[]>(currentUser.skills || ['Go', 'Node.js', 'PostgreSQL', 'Docker']);
+  const [city, setCity] = useState(currentUser.city || '');
+  const [country, setCountry] = useState(currentUser.country || '');
+  const [skills, setSkills] = useState<string[]>(currentUser.skills || []);
   const [skillInput, setSkillInput] = useState('');
   const [preferredCollaboratorRoles, setPreferredCollaboratorRoles] = useState<RoleType[]>(
-    currentUser.preferredCollaboratorRoles || ['Frontend Developer', 'UI/UX & Product Designer']
+    currentUser.preferredCollaboratorRoles || []
   );
-  const [availability, setAvailability] = useState<Availability>(currentUser.availability || 'Part-Time (10-15h/wk)');
+  const [availability, setAvailability] = useState<Availability>(currentUser.availability || 'Full-Time Available');
   
-  const [github, setGithub] = useState(currentUser.socialLinks?.github || 'https://github.com/alexrivera-dev');
+  const [github, setGithub] = useState(currentUser.socialLinks?.github || '');
   const [linkedin, setLinkedin] = useState(currentUser.socialLinks?.linkedin || '');
   const [portfolio, setPortfolio] = useState(currentUser.socialLinks?.portfolio || '');
   
@@ -151,28 +157,28 @@ export const OnboardingPage: React.FC = () => {
       }
     });
 
-    addToast('Profile setup complete! Welcome to your developer dashboard.', 'success');
-    setCurrentView('dashboard');
+    addToast(`Profile setup complete! Discovering developers near ${city ? city + ', ' + country : 'your location'}...`, 'success');
+    setCurrentView('discovery');
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-6 sm:py-12 px-3 sm:px-6 lg:px-8 overflow-x-hidden w-full">
       <div className="max-w-5xl mx-auto">
         
         {/* Progress Header */}
-        <div className="mb-10 text-center max-w-xl mx-auto">
+        <div className="mb-6 sm:mb-10 text-center max-w-xl mx-auto">
           <Badge variant="teal" size="md">
             Step {step} of 5
           </Badge>
-          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-3 tracking-tight">
             Setup Your Developer Profile
           </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
             Customize your identity and preferences so the matching engine pairs you with the right engineers.
           </p>
 
           {/* Progress bar */}
-          <div className="mt-5 w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+          <div className="mt-4 sm:mt-5 w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
             <div 
               className="bg-teal-500 h-full transition-all duration-300 rounded-full"
               style={{ width: `${(step / 5) * 100}%` }}
@@ -181,10 +187,10 @@ export const OnboardingPage: React.FC = () => {
         </div>
 
         {/* Main 2-Column Layout: Form on Left, Live Card Preview on Right */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
           
           {/* Form Step Pane */}
-          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm">
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-sm">
             
             {/* Step 1: Basic Identity & Photo */}
             {step === 1 && (
@@ -501,15 +507,19 @@ export const OnboardingPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
                     label="City"
-                    placeholder="San Francisco"
+                    placeholder="e.g. San Francisco, Bengaluru, London, Berlin"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
+                    helperText="Used to connect you with developers in your city."
+                    required
                   />
                   <Input
                     label="Country"
-                    placeholder="United States"
+                    placeholder="e.g. United States, India, Germany, UK"
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
+                    helperText="Used for regional matching & timezone synergy."
+                    required
                   />
                 </div>
 
@@ -660,9 +670,9 @@ export const OnboardingPage: React.FC = () => {
                   variant="primary"
                   size="md"
                   onClick={handleFinishOnboarding}
-                  icon={<Check className="w-4 h-4" />}
+                  icon={<Compass className="w-4 h-4" />}
                 >
-                  Save & Go to Dashboard
+                  Save Profile & Discover Nearby Developers 🚀
                 </Button>
               )}
             </div>

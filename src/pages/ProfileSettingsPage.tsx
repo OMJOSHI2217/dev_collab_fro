@@ -53,13 +53,13 @@ export const ProfileSettingsPage: React.FC = () => {
 
   // Privacy states
   const [profileVisibility, setProfileVisibility] = useState<'public' | 'connections-only'>(
-    currentUser.privacy.profileVisibility
+    currentUser.privacy?.profileVisibility || 'public'
   );
-  const [showExactLocation, setShowExactLocation] = useState(currentUser.privacy.showExactLocation);
-  const [showSocialLinksPublicly, setShowSocialLinksPublicly] = useState(currentUser.privacy.showSocialLinksPublicly);
-  const [showPhoneToConnections, setShowPhoneToConnections] = useState(currentUser.privacy.showPhoneToConnections ?? true);
-  const [allowProjectInvites, setAllowProjectInvites] = useState(currentUser.privacy.allowProjectInvites);
-  const [showOnlineStatus, setShowOnlineStatus] = useState(currentUser.privacy.showOnlineStatus);
+  const [showExactLocation, setShowExactLocation] = useState(currentUser.privacy?.showExactLocation ?? true);
+  const [showSocialLinksPublicly, setShowSocialLinksPublicly] = useState(currentUser.privacy?.showSocialLinksPublicly ?? false);
+  const [showPhoneToConnections, setShowPhoneToConnections] = useState(currentUser.privacy?.showPhoneToConnections ?? true);
+  const [allowProjectInvites, setAllowProjectInvites] = useState(currentUser.privacy?.allowProjectInvites ?? true);
+  const [showOnlineStatus, setShowOnlineStatus] = useState(currentUser.privacy?.showOnlineStatus ?? true);
 
   const presetAvatars = [
     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',

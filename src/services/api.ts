@@ -1,35 +1,66 @@
-// Frontend MySQL API Client for DevCollab
+// Frontend API Client for DevCollab with Dual Backend (Supabase + Express)
+import { API_BASE } from '../config/env';
+import { isSupabaseConfigured, supabaseService } from './supabaseService';
 
-const API_BASE = '/api';
+export async function checkBackendHealth(): Promise<{ status: string; mysqlConnected: boolean; supabaseConnected?: boolean } | null> {
+  const supabaseOk = isSupabaseConfigured() ? await supabaseService.checkHealth() : false;
 
-export async function checkBackendHealth(): Promise<{ status: string; mysqlConnected: boolean } | null> {
   try {
     const res = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(2000) });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
+    if (res.ok) {
+      const data = await res.json();
+      return { ...data, supabaseConnected: supabaseOk };
+    }
+  } catch {}
+
+  if (supabaseOk) {
+    return { status: 'ok', mysqlConnected: true, supabaseConnected: true };
   }
+  return null;
 }
 
 export const api = {
   // Auth
-  async login(email: string) {
+  async login(email: string, password?: string) {
+    if (isSupabaseConfigured()) {
+      try {
+        return await supabaseService.login(email, password);
+      } catch (err: any) {
+        if (err.message && !err.message.includes('fetch')) throw err;
+      }
+    }
+
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
+      body: JSON.stringify({ email, password })
     });
-    return res.json();
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Login failed');
+    }
+    return data;
   },
 
   async register(data: any) {
+    if (isSupabaseConfigured()) {
+      try {
+        return await supabaseService.register(data);
+      } catch (err: any) {
+        if (err.message && !err.message.includes('fetch')) throw err;
+      }
+    }
+
     const res = await fetch(`${API_BASE}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    return res.json();
+    const result = await res.json();
+    if (!res.ok) {
+      throw new Error(result.error || 'Registration failed');
+    }
+    return result;
   },
 
   async updateProfile(id: string, updates: any) {
@@ -52,6 +83,13 @@ export const api = {
 
   // Developers
   async getDevelopers(params?: { search?: string; role?: string; location?: string }) {
+    if (isSupabaseConfigured()) {
+      try {
+        const sRes = await supabaseService.getDevelopers();
+        if (sRes.developers && sRes.developers.length > 0) return sRes;
+      } catch {}
+    }
+
     const query = new URLSearchParams(params as any).toString();
     const res = await fetch(`${API_BASE}/developers?${query}`);
     return res.json();
@@ -59,11 +97,22 @@ export const api = {
 
   // Connections
   async getConnectionRequests(userId: string) {
+    if (isSupabaseConfigured()) {
+      try {
+        const sRes = await supabaseService.getConnectionRequests(userId);
+        if (sRes.requests && sRes.requests.length > 0) return sRes;
+      } catch {}
+    }
+
     const res = await fetch(`${API_BASE}/connections/requests?userId=${encodeURIComponent(userId)}`);
     return res.json();
   },
 
   async sendConnectionRequest(data: { fromUserId: string; toUserId: string; message?: string; projectInterest?: string }) {
+    if (isSupabaseConfigured()) {
+      supabaseService.sendConnectionRequest(data).catch(() => {});
+    }
+
     const res = await fetch(`${API_BASE}/connections/requests`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -73,6 +122,10 @@ export const api = {
   },
 
   async updateConnectionRequest(id: string, status: 'accepted' | 'declined') {
+    if (isSupabaseConfigured()) {
+      supabaseService.updateConnectionRequest(id, status).catch(() => {});
+    }
+
     const res = await fetch(`${API_BASE}/connections/requests/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -83,6 +136,13 @@ export const api = {
 
   // Projects
   async getProjects() {
+    if (isSupabaseConfigured()) {
+      try {
+        const sRes = await supabaseService.getProjects();
+        if (sRes.projects && sRes.projects.length > 0) return sRes;
+      } catch {}
+    }
+
     const res = await fetch(`${API_BASE}/projects`);
     return res.json();
   },

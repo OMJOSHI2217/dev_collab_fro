@@ -16,8 +16,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 
 export const ConnectionsPage: React.FC = () => {
-  const { connectionRequests, currentUser, setCurrentView } = useApp();
-  const [activeTab, setActiveTab] = useState<'received' | 'sent' | 'accepted' | 'declined'>('received');
+  const { connectionRequests, currentUser, setCurrentView, fetchConnectionRequests } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
 
   // Partition requests
@@ -37,6 +36,17 @@ export const ConnectionsPage: React.FC = () => {
     r => r.status === 'declined' && (r.fromUserId === currentUser.id || r.toUserId === currentUser.id)
   );
 
+  // Automatically default to 'sent' if user has 0 received requests but has active sent requests
+  const [activeTab, setActiveTab] = useState<'received' | 'sent' | 'accepted' | 'declined'>(() => {
+    if (receivedRequests.length === 0 && sentRequests.length > 0) return 'sent';
+    return 'received';
+  });
+
+  // Fetch fresh requests from MySQL on mount
+  React.useEffect(() => {
+    fetchConnectionRequests?.(currentUser.id);
+  }, [currentUser.id]);
+
   // Filter based on active tab & search query
   const getTabRequests = () => {
     let list = receivedRequests;
@@ -49,9 +59,10 @@ export const ConnectionsPage: React.FC = () => {
     const q = searchQuery.toLowerCase();
     return list.filter(r => {
       const other = r.fromUserId === currentUser.id ? r.toUser : r.fromUser;
-      return other.name.toLowerCase().includes(q) ||
-             other.username.toLowerCase().includes(q) ||
-             other.role.toLowerCase().includes(q) ||
+      if (!other) return false;
+      return (other.name || '').toLowerCase().includes(q) ||
+             (other.username || '').toLowerCase().includes(q) ||
+             (other.role || '').toLowerCase().includes(q) ||
              (r.message && r.message.toLowerCase().includes(q));
     });
   };
@@ -99,14 +110,24 @@ export const ConnectionsPage: React.FC = () => {
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="sm"
-          icon={<Sparkles className="w-3.5 h-3.5" />}
-          onClick={() => setCurrentView('discovery')}
-        >
-          Find New Collaborators
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchConnectionRequests?.(currentUser.id)}
+            title="Refresh connections from MySQL database"
+          >
+            Refresh
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<Sparkles className="w-3.5 h-3.5" />}
+            onClick={() => setCurrentView('discovery')}
+          >
+            Find New Collaborators
+          </Button>
+        </div>
       </div>
 
       {/* Tabs and Search Header */}
@@ -129,6 +150,27 @@ export const ConnectionsPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Sent Requests Notice if on Received tab and 0 received */}
+      {activeTab === 'received' && receivedRequests.length === 0 && sentRequests.length > 0 && (
+        <div className="p-4 rounded-xl bg-teal-500/10 border border-teal-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
+          <div className="flex items-center gap-2.5 text-teal-900 dark:text-teal-200">
+            <Send className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+            <span>
+              You have <strong>{sentRequests.length} pending request{sentRequests.length === 1 ? '' : 's'}</strong> sent to developers waiting for their acceptance.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setActiveTab('sent')}
+            className="shrink-0 text-xs"
+            icon={<ArrowRight className="w-3.5 h-3.5" />}
+          >
+            Switch to Sent Requests ({sentRequests.length})
+          </Button>
+        </div>
+      )}
+
       {/* Request Cards Grid */}
       {currentList.length === 0 ? (
         <EmptyState
@@ -136,15 +178,29 @@ export const ConnectionsPage: React.FC = () => {
           title={`No ${activeTab} connections found`}
           description={
             activeTab === 'received'
-              ? 'You have no pending requests from other developers at the moment.'
+              ? (sentRequests.length > 0 
+                  ? 'No incoming requests from other developers yet. Your outgoing requests are listed in the Sent Requests tab.'
+                  : 'You have no pending requests from other developers at the moment.')
               : activeTab === 'sent'
               ? 'You have not sent any pending connection requests.'
               : activeTab === 'accepted'
               ? 'Connect with developers to unlock full profiles and messaging.'
               : 'No declined or archived requests recorded.'
           }
-          actionLabel={activeTab !== 'accepted' ? 'Explore Developer Discovery' : 'Discover Collaborators'}
-          onAction={() => setCurrentView('discovery')}
+          actionLabel={
+            activeTab === 'received' && sentRequests.length > 0 
+              ? `View Your Sent Requests (${sentRequests.length})` 
+              : activeTab !== 'accepted' 
+              ? 'Explore Developer Discovery' 
+              : 'Discover Collaborators'
+          }
+          onAction={() => {
+            if (activeTab === 'received' && sentRequests.length > 0) {
+              setActiveTab('sent');
+            } else {
+              setCurrentView('discovery');
+            }
+          }}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

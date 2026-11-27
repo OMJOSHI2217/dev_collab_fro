@@ -35,7 +35,8 @@ export const CURRENT_USER: User = {
   connectionsCount: 14,
   joinedDate: 'January 2024',
   isOnline: true,
-  lastActive: 'Just now'
+  lastActive: 'Just now',
+  password: 'password123'
 };
 
 export const MOCK_DEVELOPERS: User[] = [

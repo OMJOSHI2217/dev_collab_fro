@@ -33,6 +33,7 @@ import {
   GitFork
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { GIT_SERVER_URL } from '../config/env';
 import { api } from '../services/api';
 import { 
   Repository, 
@@ -247,7 +248,7 @@ export const RepositoryDetailPage: React.FC = () => {
 
   // Copy Clone Command
   const handleCopyClone = (protocol: 'https' | 'cli') => {
-    const cloneUrl = `http://localhost:5000/git/${slug}.git`;
+    const cloneUrl = `${GIT_SERVER_URL}/${slug}.git`;
     const textToCopy = protocol === 'cli' ? `git clone ${cloneUrl}` : cloneUrl;
     navigator.clipboard.writeText(textToCopy);
     setCopiedClone(true);
@@ -522,7 +523,7 @@ export const RepositoryDetailPage: React.FC = () => {
                   <div>
                     <label className="text-[11px] font-semibold text-slate-500 mb-1 block">HTTPS Clone URL</label>
                     <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-1.5 border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-slate-800 dark:text-slate-200">
-                      <span className="truncate flex-1 px-1">http://localhost:5000/git/{slug}.git</span>
+                      <span className="truncate flex-1 px-1">{GIT_SERVER_URL}/{slug}.git</span>
                       <button
                         onClick={() => handleCopyClone('https')}
                         className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-500"
@@ -536,7 +537,7 @@ export const RepositoryDetailPage: React.FC = () => {
                   <div>
                     <label className="text-[11px] font-semibold text-slate-500 mb-1 block">Terminal / VS Code Command</label>
                     <div className="bg-slate-900 text-slate-200 p-2 rounded-lg font-mono text-[11px] flex items-center justify-between">
-                      <span className="truncate">git clone http://localhost:5000/git/{slug}.git</span>
+                      <span className="truncate">git clone {GIT_SERVER_URL}/{slug}.git</span>
                       <button
                         onClick={() => handleCopyClone('cli')}
                         className="p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-slate-100"

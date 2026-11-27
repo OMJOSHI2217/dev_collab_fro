@@ -5,6 +5,7 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   helperText?: string;
   icon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
 }
 
 export const Input: React.FC<InputProps> = ({
@@ -12,6 +13,7 @@ export const Input: React.FC<InputProps> = ({
   error,
   helperText,
   icon,
+  rightIcon,
   className = '',
   id,
   ...props
@@ -35,9 +37,14 @@ export const Input: React.FC<InputProps> = ({
           id={inputId}
           className={`w-full rounded-xl bg-slate-50 dark:bg-slate-950/70 border ${
             error ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-500' : 'border-slate-300 dark:border-slate-800 focus:border-teal-500 focus:ring-teal-500'
-          } ${icon ? 'pl-10' : 'pl-3.5'} pr-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 transition-all ${className}`}
+          } ${icon ? 'pl-10' : 'pl-3.5'} ${rightIcon ? 'pr-10' : 'pr-3.5'} py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 transition-all ${className}`}
           {...props}
         />
+        {rightIcon && (
+          <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400">
+            {rightIcon}
+          </div>
+        )}
       </div>
       {error && <p className="mt-1.5 text-xs text-rose-500 font-medium">{error}</p>}
       {helperText && !error && <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-normal">{helperText}</p>}

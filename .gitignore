@@ -3,6 +3,9 @@ node_modules/
 server/node_modules/
 */node_modules/
 
+# Backend server directory (managed in separate dev_collab_bac repository)
+server/
+
 # Production builds
 dist/
 server/dist/

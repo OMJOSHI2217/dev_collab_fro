@@ -23,6 +23,7 @@ import {
   MOCK_NOTIFICATIONS
 } from '../data/mockData';
 import { api, checkBackendHealth } from '../services/api';
+import { getInitialsAvatar } from '../utils/avatar';
 
 interface Toast {
   id: string;
@@ -43,8 +44,8 @@ interface AppContextType {
   isAuthenticated: boolean;
   currentUser: User;
   pendingAuthEmail: string;
-  login: (email: string) => boolean;
-  register: (name: string, username: string, email: string, phone?: string) => void;
+  login: (email: string, password?: string) => Promise<boolean>;
+  register: (name: string, username: string, email: string, password?: string, phone?: string) => Promise<boolean>;
   verifyOtp: (code: string) => boolean;
   logout: () => void;
   updateCurrentUser: (updates: Partial<User>) => void;
@@ -56,6 +57,7 @@ interface AppContextType {
 
   // Connections
   connectionRequests: ConnectionRequest[];
+  fetchConnectionRequests: (userId?: string) => Promise<void>;
   sendConnectionRequest: (toUserId: string, message?: string, projectInterest?: string) => void;
   acceptConnectionRequest: (requestId: string) => void;
   declineConnectionRequest: (requestId: string) => void;
@@ -157,7 +159,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const savedAuth = localStorage.getItem('devcollab_auth') === 'true';
     return savedAuth ? 'dashboard' : 'landing';
   });
-  const [pendingAuthEmail, setPendingAuthEmail] = useState<string>('developer@devcollab.io');
+  const [pendingAuthEmail, setPendingAuthEmail] = useState<string>('');
   const [isBackendConnected, setIsBackendConnected] = useState<boolean>(false);
 
   // Check MySQL Backend connectivity on startup
@@ -178,6 +180,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         api.getProjectHistory().then(res => {
           if (res?.history?.length > 0) setProjectHistory(res.history);
         }).catch(() => {});
+
+        api.getConnectionRequests(currentUser.id).then(res => {
+          if (res?.requests?.length > 0) setConnectionRequests(res.requests);
+        }).catch(() => {});
       }
     }).catch(() => {});
   }, []);
@@ -185,7 +191,29 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // User state
   const [currentUser, setCurrentUser] = useState<User>(() => {
     const saved = localStorage.getItem('devcollab_current_user');
-    return saved ? JSON.parse(saved) : CURRENT_USER;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (!parsed.socialLinks) parsed.socialLinks = {};
+        if (parsed.avatar && parsed.avatar.includes('photo-1534528741775-53994a69daeb')) {
+          parsed.avatar = getInitialsAvatar(parsed.name || 'Developer');
+        }
+        if (!parsed.privacy) {
+          parsed.privacy = {
+            profileVisibility: 'public',
+            showExactLocation: true,
+            showSocialLinksPublicly: false,
+            showPhoneToConnections: true,
+            allowProjectInvites: true,
+            showOnlineStatus: true
+          };
+        }
+        return parsed;
+      } catch {
+        return CURRENT_USER;
+      }
+    }
+    return CURRENT_USER;
   });
 
   useEffect(() => {
@@ -238,6 +266,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const saved = localStorage.getItem('devcollab_requests');
     return saved ? JSON.parse(saved) : MOCK_CONNECTION_REQUESTS;
   });
+
+  const fetchConnectionRequests = async (targetUserId?: string) => {
+    const uid = targetUserId || currentUser?.id;
+    if (!uid) return;
+    try {
+      const res = await api.getConnectionRequests(uid);
+      if (res?.requests && Array.isArray(res.requests)) {
+        setConnectionRequests(res.requests);
+        localStorage.setItem('devcollab_requests', JSON.stringify(res.requests));
+      }
+    } catch (err) {
+      console.warn('Failed to fetch connection requests from MySQL:', err);
+    }
+  };
+
+  useEffect(() => {
+    if (isBackendConnected && currentUser?.id) {
+      fetchConnectionRequests(currentUser.id);
+    }
+  }, [currentUser?.id, isBackendConnected]);
 
   useEffect(() => {
     localStorage.setItem('devcollab_requests', JSON.stringify(connectionRequests));
@@ -357,24 +405,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const getConnectionStatus = (targetUserId: string): ConnectionStatus => {
     if (targetUserId === currentUser.id) return 'none';
 
-    // Check received
-    const received = connectionRequests.find(r => r.fromUserId === targetUserId && r.toUserId === currentUser.id);
-    if (received) {
-      if (received.status === 'pending') return 'pending_received';
-      if (received.status === 'accepted') return 'accepted';
-      // When declined, return to normal flow ('none') so user can connect again in the future
-      if (received.status === 'declined') return 'none';
-    }
+    // 1. Check if accepted connection exists
+    const isAccepted = connectionRequests.some(
+      r => r.status === 'accepted' && (
+        (r.fromUserId === targetUserId && r.toUserId === currentUser.id) ||
+        (r.fromUserId === currentUser.id && r.toUserId === targetUserId)
+      )
+    );
+    if (isAccepted) return 'accepted';
 
-    // Check sent
-    const sent = connectionRequests.find(r => r.fromUserId === currentUser.id && r.toUserId === targetUserId);
-    if (sent) {
-      if (sent.status === 'pending') return 'pending_sent';
-      if (sent.status === 'accepted') return 'accepted';
-      // When declined, return to normal flow ('none') so user can connect again in the future
-      if (sent.status === 'declined') return 'none';
-    }
+    // 2. Check if active pending request exists
+    const pendingReceived = connectionRequests.find(
+      r => r.status === 'pending' && r.fromUserId === targetUserId && r.toUserId === currentUser.id
+    );
+    if (pendingReceived) return 'pending_received';
 
+    const pendingSent = connectionRequests.find(
+      r => r.status === 'pending' && r.fromUserId === currentUser.id && r.toUserId === targetUserId
+    );
+    if (pendingSent) return 'pending_sent';
+
+    // 3. If rejected/declined or no request exists -> return 'none' (LinkedIn behavior: shows normal Connect button to send again)
     return 'none';
   };
 
@@ -391,26 +442,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const sendConnectionRequest = (toUserId: string, message?: string, projectInterest?: string) => {
+    if (toUserId === currentUser.id) return;
+
     const targetUser = developers.find(d => d.id === toUserId);
     if (!targetUser) return;
 
-    // Check existing request
-    const existing = connectionRequests.find(r => 
-      (r.fromUserId === currentUser.id && r.toUserId === toUserId) ||
-      (r.fromUserId === toUserId && r.toUserId === currentUser.id)
+    // Check active pending or accepted status
+    const pendingExisting = connectionRequests.find(r => 
+      ((r.fromUserId === currentUser.id && r.toUserId === toUserId) ||
+       (r.fromUserId === toUserId && r.toUserId === currentUser.id)) &&
+      r.status === 'pending'
     );
+    if (pendingExisting) {
+      addToast('Connection request is already pending.', 'warning');
+      return;
+    }
 
-    if (existing) {
-      if (existing.status === 'pending') {
-        addToast('Connection request is already pending.', 'warning');
-        return;
-      }
-      if (existing.status === 'accepted') {
-        addToast('You are already connected with this developer.', 'info');
-        return;
-      }
-      // If previous request was declined, clear it to return to normal flow and allow new request
-      setConnectionRequests(prev => prev.filter(r => r.id !== existing.id));
+    const acceptedExisting = connectionRequests.find(r => 
+      ((r.fromUserId === currentUser.id && r.toUserId === toUserId) ||
+       (r.fromUserId === toUserId && r.toUserId === currentUser.id)) &&
+      r.status === 'accepted'
+    );
+    if (acceptedExisting) {
+      addToast('You are already connected with this developer.', 'info');
+      return;
     }
 
     const newReq: ConnectionRequest = {
@@ -425,7 +480,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       projectInterest
     };
 
-    setConnectionRequests(prev => [newReq, ...prev]);
+    // Filter out previous declined requests between these users and add new pending request
+    setConnectionRequests(prev => {
+      const filtered = prev.filter(r => !(
+        ((r.fromUserId === currentUser.id && r.toUserId === toUserId) ||
+         (r.fromUserId === toUserId && r.toUserId === currentUser.id)) &&
+        r.status === 'declined'
+      ));
+      return [newReq, ...filtered];
+    });
 
     // Sync to backend if available
     api.sendConnectionRequest({
@@ -433,9 +496,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       toUserId,
       message: newReq.message,
       projectInterest
+    }).then(() => {
+      fetchConnectionRequests(currentUser.id);
     }).catch(err => console.warn('Backend sendConnectionRequest sync error:', err));
 
-    addToast(`Connection request sent to ${targetUser.name}!`, 'success');
+    addToast(`Connection request sent to ${targetUser.name}! (Check Sent Requests)`, 'success');
   };
 
   const acceptConnectionRequest = (requestId: string) => {
@@ -448,6 +513,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
       return req;
     }));
+
+    api.updateConnectionRequest(requestId, 'accepted').catch(err => console.warn('Backend updateConnectionRequest error:', err));
 
     if (acceptedUser) {
       const partner = acceptedUser as User;
@@ -982,39 +1049,183 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   // Auth methods
-  const login = (email: string): boolean => {
+  const login = async (email: string, password?: string): Promise<boolean> => {
+    const cleanId = email.trim();
+    if (!cleanId) {
+      addToast('Please enter your email or username.', 'error');
+      return false;
+    }
+
+    // 1. Always attempt backend authentication first via MySQL API
+    try {
+      const res = await api.login(cleanId, password);
+      if (res?.user) {
+        const authedUser: User = res.user;
+        setCurrentUser(authedUser);
+        setIsAuthenticated(true);
+        setIsBackendConnected(true);
+        localStorage.setItem('devcollab_auth', 'true');
+        localStorage.setItem('devcollab_current_user', JSON.stringify(authedUser));
+        fetchConnectionRequests(authedUser.id);
+
+        // Check whether user profile is complete (city, country, skills, bio)
+        const isProfileComplete = Boolean(
+          authedUser.city?.trim() && 
+          authedUser.country?.trim() && 
+          authedUser.skills && 
+          authedUser.skills.length > 0 && 
+          authedUser.bio?.trim()
+        );
+
+        if (!isProfileComplete) {
+          setCurrentView('onboarding');
+          addToast(`Welcome, ${authedUser.name}! Please complete your profile with your location and skills to discover nearby developers.`, 'info');
+        } else {
+          setCurrentView('discovery');
+          addToast(`Welcome back, ${authedUser.name}! Discovering developers near ${authedUser.city || 'your location'}...`, 'success');
+        }
+        return true;
+      }
+    } catch (err: any) {
+      // If server responded with an error (e.g. 401 Incorrect password, 404 No account found), show error and DO NOT log in!
+      if (err.message && !err.message.includes('Failed to fetch') && !err.message.includes('NetworkError')) {
+        addToast(err.message, 'error');
+        return false;
+      }
+    }
+
+    // 2. Check local developers list (only if backend is offline/unreachable)
+    const foundUser = developers.find(
+      d => d.email?.toLowerCase() === cleanId.toLowerCase() || d.username?.toLowerCase() === cleanId.toLowerCase()
+    );
+
+    if (!foundUser) {
+      addToast('No account found with this email or username. Please check your credentials or register.', 'error');
+      return false;
+    }
+
+    // Check password if set
+    if ((foundUser as any).password && password && (foundUser as any).password !== password) {
+      addToast('Incorrect password. Please try again.', 'error');
+      return false;
+    }
+
+    setCurrentUser(foundUser);
     setIsAuthenticated(true);
     localStorage.setItem('devcollab_auth', 'true');
-    setCurrentView('dashboard');
-    addToast(`Welcome back, ${currentUser.name}!`, 'success');
+    localStorage.setItem('devcollab_current_user', JSON.stringify(foundUser));
+
+    // Check whether user profile is complete (city, country, skills, bio)
+    const isProfileComplete = Boolean(
+      foundUser.city?.trim() && 
+      foundUser.country?.trim() && 
+      foundUser.skills && 
+      foundUser.skills.length > 0 && 
+      foundUser.bio?.trim()
+    );
+
+    if (!isProfileComplete) {
+      setCurrentView('onboarding');
+      addToast(`Welcome, ${foundUser.name}! Please complete your profile with your location and skills to discover nearby developers.`, 'info');
+    } else {
+      setCurrentView('discovery');
+      addToast(`Welcome back, ${foundUser.name}! Discovering developers near ${foundUser.city || 'your location'}...`, 'success');
+    }
     return true;
   };
 
-  const register = (name: string, username: string, email: string, phone?: string) => {
-    setPendingAuthEmail(email);
-    const cleanUsername = username.startsWith('@') ? username.slice(1) : username;
-    setCurrentUser(prev => ({
-      ...prev,
-      name,
-      username: cleanUsername,
-      email,
-      phone: phone || prev.phone
-    }));
+  const register = async (name: string, username: string, email: string, password?: string, phone?: string): Promise<boolean> => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanUsername = (username.startsWith('@') ? username.slice(1) : username).trim();
 
-    // Register user into MySQL database
-    api.register({
-      name,
+    if (!cleanEmail || !cleanUsername || !name.trim()) {
+      addToast('Please fill in all required fields.', 'error');
+      return false;
+    }
+
+    let registeredUser: User | null = null;
+
+    // 1. Attempt backend registration via MySQL API
+    try {
+      const res = await api.register({
+        name: name.trim(),
+        username: cleanUsername,
+        email: cleanEmail,
+        password: password || '',
+        phone: phone?.trim() || '',
+        avatar: getInitialsAvatar(name.trim()),
+        role: 'Fullstack Developer'
+      });
+      if (res?.user) {
+        registeredUser = res.user;
+        setIsBackendConnected(true);
+      }
+    } catch (err: any) {
+      // If server responded with duplicate or validation error, show error and stop!
+      if (err.message && !err.message.includes('Failed to fetch') && !err.message.includes('NetworkError')) {
+        addToast(err.message, 'error');
+        return false;
+      }
+    }
+
+    // 2. Check if account already exists locally (if offline)
+    const existingLocal = developers.find(
+      d => d.email?.toLowerCase() === cleanEmail || d.username?.toLowerCase() === cleanUsername.toLowerCase()
+    );
+
+    if (existingLocal) {
+      if (existingLocal.email?.toLowerCase() === cleanEmail) {
+        addToast('An account with this email already exists. Please sign in instead.', 'error');
+      } else {
+        addToast('This username is already taken. Please choose another username.', 'error');
+      }
+      return false;
+    }
+
+    const newUser: User = registeredUser || {
+      id: `user_${Date.now()}`,
+      name: name.trim(),
       username: cleanUsername,
-      email,
-      phone: phone || currentUser.phone,
-      avatar: currentUser.avatar,
-      role: currentUser.role
-    }).catch(err => {
-      console.warn('Backend registration sync (local state active):', err);
+      email: cleanEmail,
+      phone: phone?.trim() || '',
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+      role: 'Fullstack Developer',
+      specialization: '',
+      experienceLevel: 'Mid-Level (2-5 yrs)',
+      yearsOfExperience: 1,
+      bio: '',
+      city: '',
+      country: '',
+      skills: [],
+      preferredCollaboratorRoles: [],
+      availability: 'Full-Time Available',
+      socialLinks: {},
+      privacy: {
+        profileVisibility: 'public',
+        showExactLocation: true,
+        showSocialLinksPublicly: true,
+        showPhoneToConnections: true,
+        allowProjectInvites: true,
+        showOnlineStatus: true
+      },
+      projectsCount: 0,
+      connectionsCount: 0,
+      joinedDate: 'Just now',
+      isOnline: true,
+      lastActive: 'Just now',
+      password: password || ''
+    };
+
+    setDevelopers(prev => {
+      const exists = prev.some(d => d.id === newUser.id || d.email?.toLowerCase() === newUser.email?.toLowerCase());
+      if (exists) return prev;
+      return [newUser, ...prev];
     });
 
+    setPendingAuthEmail(cleanEmail);
     setCurrentView('verify_otp');
-    addToast('Verification OTP code sent to ' + email, 'info');
+    addToast('Verification OTP code sent to ' + cleanEmail, 'info');
+    return true;
   };
 
   // User requirement: after registration and OTP verification, it goes to LOGIN page!
@@ -1031,6 +1242,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const logout = () => {
     setIsAuthenticated(false);
     localStorage.removeItem('devcollab_auth');
+    localStorage.removeItem('devcollab_current_user');
+    setPendingAuthEmail('');
     setCurrentView('landing');
     addToast('You have been logged out.', 'info');
   };
@@ -1053,6 +1266,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       searchQuery,
       setSearchQuery,
       connectionRequests,
+      fetchConnectionRequests,
       sendConnectionRequest,
       acceptConnectionRequest,
       declineConnectionRequest,

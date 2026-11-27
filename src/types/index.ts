@@ -60,6 +60,7 @@ export interface User {
   joinedDate: string;
   isOnline: boolean;
   lastActive: string;
+  password?: string;
 }
 
 export type ConnectionStatus = 'none' | 'pending_sent' | 'pending_received' | 'accepted' | 'declined';

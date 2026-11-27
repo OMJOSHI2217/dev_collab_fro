@@ -23,6 +23,7 @@ import { Button } from '../components/ui/Button';
 import { Input, Textarea } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { GIT_SERVER_URL } from '../config/env';
 
 export const RepositoriesPage: React.FC = () => {
   const { currentUser, openRepository, addToast } = useApp();
@@ -64,7 +65,7 @@ export const RepositoriesPage: React.FC = () => {
 
   const handleCopyClone = (slug: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const cloneUrl = `http://localhost:5000/git/${slug}.git`;
+    const cloneUrl = `${GIT_SERVER_URL}/${slug}.git`;
     navigator.clipboard.writeText(`git clone ${cloneUrl}`);
     setCopiedSlug(slug);
     addToast('Git clone command copied to clipboard!', 'success');
@@ -235,7 +236,7 @@ export const RepositoriesPage: React.FC = () => {
                   className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 font-mono text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors mb-4"
                   title="Click to copy git clone command"
                 >
-                  <span className="truncate">git clone http://localhost:5000/git/{repo.slug}.git</span>
+                  <span className="truncate">git clone {GIT_SERVER_URL}/{repo.slug}.git</span>
                   {copiedSlug === repo.slug ? (
                     <span className="flex items-center gap-1 text-emerald-500 font-semibold text-[11px] shrink-0 ml-2">
                       <Check className="w-3.5 h-3.5" /> Copied

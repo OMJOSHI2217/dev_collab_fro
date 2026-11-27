@@ -22,7 +22,7 @@ import { COMPLEMENTARY_ROLE_MAP, calculateDeveloperMatch } from '../data/mockDat
 import { RoleType } from '../types';
 
 export const DiscoveryPage: React.FC = () => {
-  const { developers, currentUser, searchQuery, setSearchQuery } = useApp();
+  const { developers, currentUser, searchQuery, setSearchQuery, setCurrentView } = useApp();
 
   // Filter states
   const [selectedRole, setSelectedRole] = useState<string>('all');
@@ -53,21 +53,39 @@ export const DiscoveryPage: React.FC = () => {
     'Kubernetes', 'Tailwind CSS', 'FastAPI', 'Figma', 'GraphQL'
   ];
 
-  const locationsList = [
-    { id: 'all', label: 'Worldwide / Remote' },
-    { id: 'San Francisco', label: 'San Francisco' },
-    { id: 'Berlin', label: 'Berlin' },
-    { id: 'London', label: 'London' },
-    { id: 'Toronto', label: 'Toronto' },
-    { id: 'Bengaluru', label: 'Bengaluru' },
-    { id: 'Barcelona', label: 'Barcelona' }
-  ];
+  const locationsList = useMemo(() => {
+    const list: { id: string; label: string }[] = [
+      { id: 'all', label: 'Worldwide / All Locations' }
+    ];
+    if (currentUser.city) {
+      list.push({ id: currentUser.city, label: `📍 Near My City (${currentUser.city})` });
+    }
+    const defaultCities = ['San Francisco', 'Bengaluru', 'Berlin', 'London', 'Toronto', 'Barcelona'];
+    defaultCities.forEach(c => {
+      if (!list.some(item => item.id.toLowerCase() === c.toLowerCase())) {
+        list.push({ id: c, label: c });
+      }
+    });
+    // Add unique cities from developers
+    developers.forEach(d => {
+      if (d.city && !list.some(item => item.id.toLowerCase() === d.city.toLowerCase())) {
+        list.push({ id: d.city, label: `${d.city} (${d.country || 'Global'})` });
+      }
+    });
+    return list;
+  }, [currentUser.city, developers]);
 
   // Filtering and sorting logic
   const filteredDevelopers = useMemo(() => {
     return developers.filter(dev => {
-      // Exclude self
-      if (dev.id === currentUser.id) return false;
+      // Exclude self (by id, email, or username)
+      if (
+        dev.id === currentUser.id ||
+        (dev.email && currentUser.email && dev.email.toLowerCase() === currentUser.email.toLowerCase()) ||
+        (dev.username && currentUser.username && dev.username.toLowerCase() === currentUser.username.toLowerCase())
+      ) {
+        return false;
+      }
 
       // Search query (name, username, bio, skills, city, country, role)
       if (searchQuery.trim()) {
@@ -102,8 +120,13 @@ export const DiscoveryPage: React.FC = () => {
       }
 
       // Location filter
-      if (selectedLocation !== 'all' && dev.city !== selectedLocation) {
-        return false;
+      if (selectedLocation !== 'all') {
+        const target = selectedLocation.trim().toLowerCase();
+        const cityMatch = dev.city && dev.city.trim().toLowerCase() === target;
+        const countryMatch = dev.country && dev.country.trim().toLowerCase() === target;
+        if (!cityMatch && !countryMatch) {
+          return false;
+        }
       }
 
       return true;
@@ -111,11 +134,9 @@ export const DiscoveryPage: React.FC = () => {
       const matchA = calculateDeveloperMatch(a, currentUser);
       const matchB = calculateDeveloperMatch(b, currentUser);
 
-      if (complementaryMode) {
-        // 1st Priority: Complementary Role AND Near My Location (Same city first, then country, then worldwide)
-        if (matchA.matchTier !== matchB.matchTier) {
-          return matchA.matchTier - matchB.matchTier;
-        }
+      // Prioritize same city / nearby when nearMe active or in complementary mode
+      if (matchA.matchTier !== matchB.matchTier) {
+        return matchA.matchTier - matchB.matchTier;
       }
       return matchB.score - matchA.score;
     });
@@ -169,7 +190,9 @@ export const DiscoveryPage: React.FC = () => {
               </span>
             </div>
             <p className="text-[11px] text-teal-700/80 dark:text-teal-400/80">
-              Prioritizes complementary roles near {currentUser.city}, {currentUser.country}
+              {currentUser.city 
+                ? `Prioritizes complementary roles near ${currentUser.city}${currentUser.country ? ', ' + currentUser.country : ''}`
+                : 'Set your city to discover engineers in your local area'}
             </p>
           </div>
 
@@ -226,6 +249,49 @@ export const DiscoveryPage: React.FC = () => {
               </button>
             );
           })}
+        </div>
+
+        {/* Quick Location Pills */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+          <span className="text-[10px] uppercase font-bold text-slate-500 font-mono flex items-center gap-1">
+            <MapPin className="w-3.5 h-3.5 text-teal-500" />
+            Location:
+          </span>
+          {currentUser.city ? (
+            <button
+              type="button"
+              onClick={() => setSelectedLocation(selectedLocation === currentUser.city ? 'all' : currentUser.city)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer border ${
+                selectedLocation === currentUser.city
+                  ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                  : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/20'
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Near Me: {currentUser.city}{currentUser.country ? `, ${currentUser.country}` : ''}</span>
+              {selectedLocation === currentUser.city && <Check className="w-3.5 h-3.5" />}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCurrentView('onboarding')}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-mono font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 cursor-pointer"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Set your city in profile to discover developers near you →</span>
+            </button>
+          )}
+
+          {selectedLocation !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setSelectedLocation('all')}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+              <span>All Locations</span>
+            </button>
+          )}
         </div>
 
         {/* Secondary Filter Dropdowns: Experience, Skill, Location */}

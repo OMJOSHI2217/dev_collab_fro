@@ -158,9 +158,9 @@ export const ConnectionRequestCard: React.FC<ConnectionRequestCardProps> = ({ re
               </Badge>
               <Button
                 size="sm"
-                variant="outline"
+                variant="primary"
                 onClick={() => openSendRequestModal(otherUser)}
-                icon={<UserPlus className="w-3.5 h-3.5 text-teal-500" />}
+                icon={<UserPlus className="w-3.5 h-3.5" />}
               >
                 Connect Again
               </Button>

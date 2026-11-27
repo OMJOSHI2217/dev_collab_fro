@@ -8,7 +8,8 @@ import {
   History,
   Sparkles,
   ChevronRight,
-  ShieldCheck
+  ShieldCheck,
+  X
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { AppView } from '../../types';
@@ -33,6 +34,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
     r => r.toUserId === currentUser.id && r.status === 'pending'
   ).length;
 
+  // Pending outgoing requests count
+  const pendingSentCount = connectionRequests.filter(
+    r => r.fromUserId === currentUser.id && r.status === 'pending'
+  ).length;
+
   // Unread messages count
   const unreadMessagesCount = conversations.reduce((acc, c) => acc + (c.unreadCount || 0), 0);
 
@@ -52,7 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
       id: 'connections',
       label: 'Connections',
       icon: <Users2 className="w-5 h-5" />,
-      badge: pendingRequestsCount > 0 ? pendingRequestsCount : undefined,
+      badge: pendingRequestsCount > 0 ? pendingRequestsCount : pendingSentCount > 0 ? `${pendingSentCount} sent` : undefined,
       highlight: pendingRequestsCount > 0
     },
     {
@@ -87,7 +93,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 w-68 select-none">
+    <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 w-full select-none">
+
+      {/* Mobile drawer header with close button */}
+      <div className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white">
+            <Sparkles className="w-4 h-4" />
+          </div>
+          <span className="font-bold text-slate-900 dark:text-white text-sm">DevCollab</span>
+        </div>
+        <button
+          onClick={onCloseMobile}
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer"
+          aria-label="Close menu"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
 
       {/* Platform badge */}
       <div className="p-4 border-b border-slate-100 dark:border-slate-800/80 shrink-0">
@@ -181,7 +204,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
   return (
     <>
       {/* Desktop permanent sidebar: fixed position on scroll */}
-      <aside className="hidden lg:block shrink-0 sticky top-16 h-[calc(100vh-4rem)] z-30">
+      <aside className="hidden lg:block shrink-0 sticky top-16 h-[calc(100vh-4rem)] z-30 w-68">
         {sidebarContent}
       </aside>
 
@@ -192,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm transition-opacity"
             onClick={onCloseMobile}
           />
-          <div className="fixed inset-y-0 left-0 w-68 shadow-2xl z-50 animate-in slide-in-from-left duration-200">
+          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] shadow-2xl z-50 animate-in slide-in-from-left duration-200">
             {sidebarContent}
           </div>
         </div>

@@ -62,42 +62,38 @@ export const Navbar: React.FC<NavbarProps> = ({ onMobileMenuToggle, mobileMenuOp
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
-      <div className={`w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 ${!isAuthenticated ? 'max-w-7xl mx-auto' : ''}`}>
+      <div className={`w-full px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 ${!isAuthenticated ? 'max-w-7xl mx-auto' : ''}`}>
         
         {/* Left: Mobile hamburger & Brand */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {isAuthenticated && (
             <button
               onClick={onMobileMenuToggle}
-              className="lg:hidden p-2.5 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none cursor-pointer"
+              className="lg:hidden p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none cursor-pointer shrink-0"
               aria-label="Toggle navigation menu"
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" />}
             </button>
           )}
 
           <div 
             onClick={() => setCurrentView(isAuthenticated ? 'dashboard' : 'landing')}
-            className="flex items-center gap-3 cursor-pointer group select-none"
+            className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none min-w-0"
           >
-            <div className="w-10 h-10 rounded-2xl bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white shadow-md shadow-teal-500/20 group-hover:scale-105 transition-transform">
-              <Code2 className="w-6 h-6" />
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white shadow-md shadow-teal-500/20 group-hover:scale-105 transition-transform shrink-0">
+              <Code2 className="w-4 h-4 sm:w-6 sm:h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white font-display">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="font-extrabold text-base sm:text-xl tracking-tight text-slate-900 dark:text-white font-display truncate">
                   Dev<span className="text-teal-600 dark:text-teal-400">Collab</span>
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/25 font-semibold">
+                <span className="hidden sm:inline-block text-xs px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/25 font-semibold">
                   v1.0
                 </span>
                 {isAuthenticated && (
                   <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-md flex items-center gap-1.5 font-semibold border ${
-                      isBackendConnected
-                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'
-                    }`}
+                    className="hidden sm:flex text-[10px] font-mono px-2 py-0.5 rounded-md items-center gap-1.5 font-semibold border bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                     title={isBackendConnected ? 'Connected to MySQL Backend (port 5000)' : 'MySQL Backend offline - Using local state'}
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${isBackendConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
@@ -139,17 +135,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onMobileMenuToggle, mobileMenuOp
         )}
 
         {/* Right side controls */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Theme Toggle */}
           <button
             onClick={toggleTheme}
-            className="p-2.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-2 sm:p-2.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
           >
             {theme === 'dark' ? (
-              <Sun className="w-5 h-5 text-amber-400" />
+              <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />
             ) : (
-              <Moon className="w-5 h-5 text-slate-600" />
+              <Moon className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600" />
             )}
           </button>
 
@@ -159,17 +155,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onMobileMenuToggle, mobileMenuOp
               <div className="relative" ref={notificationsRef}>
                 <button
                   onClick={() => setNotificationsOpen(prev => !prev)}
-                  className="p-2.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors relative cursor-pointer"
+                  className="p-2 sm:p-2.5 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors relative cursor-pointer"
                   title="Notifications"
                 >
-                  <Bell className="w-5 h-5" />
+                  <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
                   {unreadNotifications.length > 0 && (
-                    <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-teal-500 ring-2 ring-white dark:ring-slate-900 animate-pulse" />
+                    <span className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 w-2 sm:w-2.5 h-2 sm:h-2.5 rounded-full bg-teal-500 ring-2 ring-white dark:ring-slate-900 animate-pulse" />
                   )}
                 </button>
 
                 {notificationsOpen && (
-                  <div className="absolute right-0 mt-3 w-84 sm:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-50 p-4 animate-in fade-in zoom-in-95">
+                  <div className="absolute right-0 mt-3 w-[calc(100vw-2rem)] max-w-sm sm:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-50 p-4 animate-in fade-in zoom-in-95">
                     <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-base text-slate-900 dark:text-slate-100">Notifications</span>
@@ -303,17 +299,19 @@ export const Navbar: React.FC<NavbarProps> = ({ onMobileMenuToggle, mobileMenuOp
               </div>
             </>
           ) : (
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-2.5">
               <Button
                 variant="ghost"
-                size="md"
+                size="sm"
+                className="text-xs sm:text-sm px-2.5 sm:px-4"
                 onClick={() => setCurrentView('login')}
               >
                 Sign In
               </Button>
               <Button
                 variant="primary"
-                size="md"
+                size="sm"
+                className="text-xs sm:text-sm px-3 sm:px-4"
                 onClick={() => setCurrentView('register')}
               >
                 Get Started

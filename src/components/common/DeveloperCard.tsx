@@ -51,7 +51,7 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
 
   return (
     <div 
-      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 hover:border-teal-500/50 dark:hover:border-teal-500/50 hover:shadow-xl transition-all duration-200 flex flex-col justify-between group"
+      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-6 hover:border-teal-500/50 dark:hover:border-teal-500/50 hover:shadow-xl transition-all duration-200 flex flex-col justify-between group"
     >
       <div>
         {/* Top bar: Priority Match (Complementary + Near Location) & Score */}
@@ -147,7 +147,7 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
 
         {!isSelf && (
           <div>
-            {connectionStatus === 'none' && (
+            {(connectionStatus === 'none' || connectionStatus === 'declined') && (
               <Button
                 size="sm"
                 variant="primary"
@@ -188,12 +188,6 @@ export const DeveloperCard: React.FC<DeveloperCardProps> = ({
               >
                 Message
               </Button>
-            )}
-
-            {connectionStatus === 'declined' && (
-              <Badge variant="rose" size="sm">
-                Declined
-              </Badge>
             )}
           </div>
         )}

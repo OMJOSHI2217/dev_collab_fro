@@ -10,14 +10,56 @@ import {
   CheckCircle2, 
   KeyRound, 
   RefreshCw,
-  Sparkles,
-  ArrowLeft
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  ChevronDown
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
-import { CURRENT_USER } from '../data/mockData';
+
+interface CountryCode {
+  code: string;
+  name: string;
+  dialCode: string;
+  flag: string;
+}
+
+const COUNTRY_CODES: CountryCode[] = [
+  { code: 'IN', name: 'India', dialCode: '+91', flag: '🇮🇳' },
+  { code: 'US', name: 'United States', dialCode: '+1', flag: '🇺🇸' },
+  { code: 'GB', name: 'United Kingdom', dialCode: '+44', flag: '🇬🇧' },
+  { code: 'CA', name: 'Canada', dialCode: '+1', flag: '🇨🇦' },
+  { code: 'AU', name: 'Australia', dialCode: '+61', flag: '🇦🇺' },
+  { code: 'DE', name: 'Germany', dialCode: '+49', flag: '🇩🇪' },
+  { code: 'FR', name: 'France', dialCode: '+33', flag: '🇫🇷' },
+  { code: 'AE', name: 'UAE', dialCode: '+971', flag: '🇦🇪' },
+  { code: 'SG', name: 'Singapore', dialCode: '+65', flag: '🇸🇬' },
+  { code: 'JP', name: 'Japan', dialCode: '+81', flag: '🇯🇵' },
+  { code: 'BR', name: 'Brazil', dialCode: '+55', flag: '🇧🇷' },
+  { code: 'NG', name: 'Nigeria', dialCode: '+234', flag: '🇳🇬' },
+  { code: 'PK', name: 'Pakistan', dialCode: '+92', flag: '🇵🇰' },
+  { code: 'BD', name: 'Bangladesh', dialCode: '+880', flag: '🇧🇩' },
+  { code: 'ZA', name: 'South Africa', dialCode: '+27', flag: '🇿🇦' },
+  { code: 'NL', name: 'Netherlands', dialCode: '+31', flag: '🇳🇱' },
+  { code: 'ES', name: 'Spain', dialCode: '+34', flag: '🇪🇸' },
+  { code: 'IT', name: 'Italy', dialCode: '+39', flag: '🇮🇹' },
+  { code: 'CH', name: 'Switzerland', dialCode: '+41', flag: '🇨🇭' },
+  { code: 'SE', name: 'Sweden', dialCode: '+46', flag: '🇸🇪' },
+  { code: 'PH', name: 'Philippines', dialCode: '+63', flag: '🇵🇭' },
+  { code: 'VN', name: 'Vietnam', dialCode: '+84', flag: '🇻🇳' },
+  { code: 'ID', name: 'Indonesia', dialCode: '+62', flag: '🇮🇩' },
+  { code: 'MY', name: 'Malaysia', dialCode: '+60', flag: '🇲🇾' },
+  { code: 'KR', name: 'South Korea', dialCode: '+82', flag: '🇰🇷' },
+  { code: 'NZ', name: 'New Zealand', dialCode: '+64', flag: '🇳🇿' },
+  { code: 'IE', name: 'Ireland', dialCode: '+353', flag: '🇮🇪' },
+  { code: 'MX', name: 'Mexico', dialCode: '+52', flag: '🇲🇽' },
+  { code: 'SA', name: 'Saudi Arabia', dialCode: '+966', flag: '🇸🇦' },
+  { code: 'EG', name: 'Egypt', dialCode: '+20', flag: '🇪🇬' },
+  { code: 'TR', name: 'Turkey', dialCode: '+90', flag: '🇹🇷' }
+];
 
 export const AuthPage: React.FC = () => {
   const { 
@@ -30,74 +72,84 @@ export const AuthPage: React.FC = () => {
     addToast 
   } = useApp();
 
-  // Register form state
-  const [regName, setRegName] = useState('Alex Rivera');
-  const [regUsername, setRegUsername] = useState('alexrivera_dev');
-  const [regEmail, setRegEmail] = useState('alex.rivera@devcollab.io');
-  const [regPhone, setRegPhone] = useState('+1 (415) 892-3490');
-  const [regPassword, setRegPassword] = useState('SecureDevPass123!');
+  // Register form state - starts empty
+  const [regName, setRegName] = useState('');
+  const [regUsername, setRegUsername] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [selectedCountryCode, setSelectedCountryCode] = useState('+91');
+  const [regPhone, setRegPhone] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
 
-  // Login form state
-  const [loginEmail, setLoginEmail] = useState(pendingAuthEmail || 'alex.rivera@devcollab.io');
-  const [loginPassword, setLoginPassword] = useState('password123');
+  // Login form state - starts empty (or prefilled with pendingAuthEmail if just registered)
+  const [loginEmail, setLoginEmail] = useState(pendingAuthEmail || '');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   // OTP state
-  const [otpDigits, setOtpDigits] = useState(['1', '2', '3', '4', '5', '6']);
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [otpTimer, setOtpTimer] = useState(45);
+  const [tempOtpCode, setTempOtpCode] = useState('482910');
 
-  // Forgot / Reset password state
-  const [forgotEmail, setForgotEmail] = useState('alex.rivera@devcollab.io');
+  // Forgot / Reset password state - starts empty
+  const [forgotEmail, setForgotEmail] = useState('');
   const [resetStep, setResetStep] = useState<'request' | 'reset'>('request');
   const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
 
   // Handle Register
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regName.trim() || !regEmail.trim()) {
+    if (!regName.trim() || !regEmail.trim() || !regUsername.trim() || !regPassword.trim()) {
       addToast('Please fill in all required registration fields.', 'error');
       return;
     }
+    if (regPassword.length < 6) {
+      addToast('Password must be at least 6 characters long.', 'warning');
+      return;
+    }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      register(regName, regUsername, regEmail, regPhone);
+    const fullPhone = regPhone.trim() ? `${selectedCountryCode} ${regPhone.trim()}` : '';
+    const success = await register(regName, regUsername, regEmail, regPassword, fullPhone);
+    setLoading(false);
+    if (success) {
       setLoginEmail(regEmail);
-    }, 600);
+      const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+      setTempOtpCode(generatedOtp);
+    }
   };
 
   // Handle Login
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!loginEmail.trim() || !loginPassword.trim()) {
+      addToast('Please enter your email/username and password.', 'error');
+      return;
+    }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      login(loginEmail);
-    }, 600);
-  };
-
-  // Quick Demo Login
-  const handleDemoLogin = () => {
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      login(CURRENT_USER.email);
-    }, 400);
+    await login(loginEmail, loginPassword);
+    setLoading(false);
   };
 
   // Handle OTP submission -> redirects to Login page as requested!
   const handleOtpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const code = otpDigits.join('');
+    if (code.length < 6) {
+      addToast('Please enter the full 6-digit verification code.', 'warning');
+      return;
+    }
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
       const verified = verifyOtp(code);
       if (verified) {
-        setLoginEmail(regEmail);
+        setLoginEmail(pendingAuthEmail || regEmail);
+        setLoginPassword('');
       }
-    }, 600);
+    }, 400);
   };
 
   // Handle OTP digit change
@@ -117,6 +169,10 @@ export const AuthPage: React.FC = () => {
   // Handle Reset Password
   const handleResetRequest = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!forgotEmail.trim()) {
+      addToast('Please enter your email address.', 'error');
+      return;
+    }
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
@@ -127,6 +183,10 @@ export const AuthPage: React.FC = () => {
 
   const handlePasswordResetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newPassword.trim() || newPassword.length < 6) {
+      addToast('Please enter a new password (min 6 characters).', 'warning');
+      return;
+    }
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
@@ -136,10 +196,10 @@ export const AuthPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 bg-grid-pattern relative">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-center py-6 sm:py-12 px-3 sm:px-6 lg:px-8 bg-grid-pattern relative overflow-x-hidden w-full">
       
       {/* Background glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[350px] bg-teal-500/10 dark:bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[280px] sm:w-[500px] h-[280px] sm:h-[350px] bg-teal-500/10 dark:bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Header Brand */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center relative z-10">
@@ -147,29 +207,29 @@ export const AuthPage: React.FC = () => {
           onClick={() => setCurrentView('landing')}
           className="inline-flex items-center gap-2.5 cursor-pointer group mb-3"
         >
-          <div className="w-11 h-11 rounded-2xl bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white shadow-md shadow-teal-500/20 group-hover:scale-105 transition-transform">
-            <Code2 className="w-6 h-6" />
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-teal-600 dark:bg-teal-500 flex items-center justify-center text-white shadow-md shadow-teal-500/20 group-hover:scale-105 transition-transform">
+            <Code2 className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
-          <span className="font-extrabold text-3xl tracking-tight text-slate-900 dark:text-white font-display">
+          <span className="font-extrabold text-2xl sm:text-3xl tracking-tight text-slate-900 dark:text-white font-display">
             Dev<span className="text-teal-600 dark:text-teal-400">Collab</span>
           </span>
         </div>
-        <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+        <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400">
           Developer Collaboration & Networking Platform
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-lg relative z-10 px-4 sm:px-0">
-        <div className="bg-white dark:bg-slate-900 py-8 px-6 sm:px-10 shadow-xl border border-slate-200 dark:border-slate-800 rounded-3xl">
+      <div className="mt-6 sm:mt-8 sm:mx-auto sm:w-full sm:max-w-lg relative z-10 px-0">
+        <div className="bg-white dark:bg-slate-900 py-6 sm:py-8 px-4 sm:px-10 shadow-xl border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl w-full">
           
           {/* ================= REGISTER VIEW ================= */}
           {currentView === 'register' && (
             <div>
-              <div className="mb-6">
-                <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              <div className="mb-5 sm:mb-6">
+                <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
                   Create Developer Account
                 </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
                   Connect with complementary engineers and build projects together.
                 </p>
               </div>
@@ -178,7 +238,7 @@ export const AuthPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
                     label="Full Name"
-                    placeholder="e.g. Alex Rivera"
+                    placeholder="e.g. John Doe"
                     icon={<User className="w-4 h-4" />}
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
@@ -187,7 +247,7 @@ export const AuthPage: React.FC = () => {
 
                   <Input
                     label="Username"
-                    placeholder="e.g. alexrivera_dev"
+                    placeholder="e.g. johndoe_dev"
                     icon={<AtSign className="w-4 h-4" />}
                     value={regUsername}
                     onChange={(e) => setRegUsername(e.target.value)}
@@ -198,32 +258,79 @@ export const AuthPage: React.FC = () => {
                 <Input
                   label="Email Address"
                   type="email"
-                  placeholder="e.g. alex@domain.com"
+                  placeholder="e.g. john@example.com"
                   icon={<Mail className="w-4 h-4" />}
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
                   required
                 />
 
-                {/* Mobile Number Option */}
-                <Input
-                  label="Mobile Number (Optional)"
-                  type="tel"
-                  placeholder="e.g. +1 (415) 892-3490 or +91 98450 12894"
-                  icon={<Phone className="w-4 h-4" />}
-                  value={regPhone}
-                  onChange={(e) => setRegPhone(e.target.value)}
-                  helperText="Used for account verification and optional communication with accepted connections."
-                />
+                {/* Mobile Number with Country Dial Code Selector */}
+                <div className="w-full">
+                  <label className="block text-sm font-semibold tracking-wide text-slate-700 dark:text-slate-300 mb-1.5">
+                    Mobile Number (Optional)
+                  </label>
+                  <div className="flex gap-2">
+                    {/* Country Code Select */}
+                    <div className="w-[125px] sm:w-36 shrink-0 relative">
+                      <select
+                        value={selectedCountryCode}
+                        onChange={(e) => setSelectedCountryCode(e.target.value)}
+                        className="w-full h-[42px] px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all cursor-pointer appearance-none truncate pr-7"
+                        aria-label="Select Country Code"
+                      >
+                        {COUNTRY_CODES.map((c) => (
+                          <option
+                            key={`${c.code}-${c.dialCode}`}
+                            value={c.dialCode}
+                            className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                          >
+                            {c.flag} {c.dialCode} ({c.name})
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    </div>
+
+                    {/* Phone digits input */}
+                    <div className="flex-1 min-w-0 relative">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                        <Phone className="w-4 h-4" />
+                      </div>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        placeholder="98765 43210"
+                        value={regPhone}
+                        onChange={(e) => setRegPhone(e.target.value.replace(/[^0-9\s-]/g, ''))}
+                        className="w-full h-[42px] rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-800 pl-9 pr-3 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all"
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-normal">
+                    Country code + phone for account verification and optional communication.
+                  </p>
+                </div>
 
                 <Input
                   label="Password"
-                  type="password"
+                  type={showRegPassword ? 'text' : 'password'}
                   placeholder="••••••••••••"
                   icon={<Lock className="w-4 h-4" />}
+                  rightIcon={
+                    <button
+                      type="button"
+                      onClick={() => setShowRegPassword(!showRegPassword)}
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                      tabIndex={-1}
+                      aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  }
                   value={regPassword}
                   onChange={(e) => setRegPassword(e.target.value)}
-                  helperText="At least 8 characters with numbers and symbols."
+                  helperText="At least 6 characters with numbers and symbols."
                   required
                 />
 
@@ -256,50 +363,55 @@ export const AuthPage: React.FC = () => {
           {/* ================= OTP VERIFICATION VIEW ================= */}
           {currentView === 'verify_otp' && (
             <div>
-              <div className="mb-6 text-center">
-                <div className="w-14 h-14 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mx-auto mb-3">
-                  <KeyRound className="w-7 h-7" />
+              <div className="mb-5 sm:mb-6 text-center">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mx-auto mb-3">
+                  <KeyRound className="w-6 h-6 sm:w-7 sm:h-7" />
                 </div>
-                <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
                   Verify Your Account
                 </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
                   We sent a 6-digit verification code to <strong className="text-slate-900 dark:text-slate-100">{pendingAuthEmail}</strong>.
                 </p>
               </div>
 
-              <form onSubmit={handleOtpSubmit} className="space-y-6">
+              {/* Temporary Verification Code Helper for Testing (Auto-Answer Removed) */}
+              <div className="mb-5 sm:mb-6 p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 text-center shadow-sm">
+                <div className="flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 mb-2">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Temporary Verification Code (Testing)</span>
+                </div>
+                <div className="inline-flex items-center justify-center px-5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700/60 shadow-sm">
+                  <span className="font-mono text-2xl font-black tracking-widest text-amber-600 dark:text-amber-400 select-all">
+                    {tempOtpCode}
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-2">
+                  Please type the 6 digits above into the input boxes below.
+                </p>
+              </div>
+
+              <form onSubmit={handleOtpSubmit} className="space-y-5 sm:space-y-6">
                 
-                {/* 6-box input */}
-                <div className="flex justify-between gap-2 max-w-sm mx-auto">
+                {/* 6-box responsive input for mobile & desktop */}
+                <div className="flex justify-center gap-1 sm:gap-2.5 max-w-full mx-auto">
                   {otpDigits.map((digit, idx) => (
                     <input
                       key={idx}
                       id={`otp-input-${idx}`}
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       maxLength={1}
                       value={digit}
                       onChange={(e) => handleOtpChange(idx, e.target.value)}
-                      className="w-12 h-14 text-center text-xl font-mono font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 shadow-inner"
+                      className="w-9 xs:w-10 sm:w-12 h-11 xs:h-12 sm:h-14 text-center text-base sm:text-xl font-mono font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 shadow-inner"
                     />
                   ))}
                 </div>
 
-                <div className="text-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpDigits(['1', '2', '3', '4', '5', '6']);
-                      addToast('Simulated OTP [123456] filled!', 'info');
-                    }}
-                    className="text-sm font-semibold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-                  >
-                    ⚡ Quick-Fill Test Code (123456)
-                  </button>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-teal-500/10 border border-teal-500/20 text-xs text-teal-800 dark:text-teal-300 text-center font-medium">
-                  After verification, you will proceed to the Login screen to securely sign in.
+                <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 text-xs text-teal-800 dark:text-teal-300 text-center font-medium">
+                  Enter the 6-digit verification code to confirm your developer account.
                 </div>
 
                 <Button
@@ -316,7 +428,11 @@ export const AuthPage: React.FC = () => {
                   <span>Resend code in {otpTimer}s</span>
                   <button
                     type="button"
-                    onClick={() => addToast('New verification code sent!', 'info')}
+                    onClick={() => {
+                      const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
+                      setTempOtpCode(newOtp);
+                      addToast(`New verification code: ${newOtp}`, 'info');
+                    }}
                     className="text-teal-600 dark:text-teal-400 hover:underline font-semibold cursor-pointer"
                   >
                     Resend Code
@@ -348,31 +464,10 @@ export const AuthPage: React.FC = () => {
                 </p>
               </div>
 
-              {/* Demo Quick Login Helper Banner */}
-              <div className="mb-5 p-4 rounded-2xl bg-teal-500/10 border border-teal-500/25 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-teal-900 dark:text-teal-200">
-                    One-Click Demo Login
-                  </p>
-                  <p className="text-xs text-teal-700/90 dark:text-teal-400 truncate">
-                    Explore directly as Alex Rivera (Senior Backend Lead)
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="primary"
-                  onClick={handleDemoLogin}
-                  icon={<Sparkles className="w-3.5 h-3.5" />}
-                >
-                  Demo Sign In
-                </Button>
-              </div>
-
               <form onSubmit={handleLogin} className="space-y-4">
                 <Input
-                  label="Email, Username or Mobile"
-                  placeholder="alex.rivera@devcollab.io"
+                  label="Email or Username"
+                  placeholder="e.g. developer@domain.com or username"
                   icon={<Mail className="w-4 h-4" />}
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
@@ -393,9 +488,20 @@ export const AuthPage: React.FC = () => {
                     </button>
                   </div>
                   <Input
-                    type="password"
+                    type={showLoginPassword ? 'text' : 'password'}
                     placeholder="••••••••••••"
                     icon={<Lock className="w-4 h-4" />}
+                    rightIcon={
+                      <button
+                        type="button"
+                        onClick={() => setShowLoginPassword(!showLoginPassword)}
+                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                        tabIndex={-1}
+                        aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    }
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     required
@@ -436,7 +542,7 @@ export const AuthPage: React.FC = () => {
                 </h3>
                 <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
                   {resetStep === 'request'
-                    ? "Enter your verified email address or mobile number and we'll send you a password reset code."
+                    ? "Enter your verified email address or username and we'll send you a password reset code."
                     : 'Create a new secure password for your account.'}
                 </p>
               </div>
@@ -444,9 +550,9 @@ export const AuthPage: React.FC = () => {
               {resetStep === 'request' ? (
                 <form onSubmit={handleResetRequest} className="space-y-4">
                   <Input
-                    label="Email Address or Mobile Number"
+                    label="Email Address or Username"
                     type="text"
-                    placeholder="alex.rivera@devcollab.io"
+                    placeholder="e.g. developer@domain.com"
                     icon={<Mail className="w-4 h-4" />}
                     value={forgotEmail}
                     onChange={(e) => setForgotEmail(e.target.value)}
@@ -475,12 +581,23 @@ export const AuthPage: React.FC = () => {
 
                   <Input
                     label="New Password"
-                    type="password"
+                    type={showNewPassword ? 'text' : 'password'}
                     placeholder="••••••••••••"
                     icon={<Lock className="w-4 h-4" />}
+                    rightIcon={
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPassword(!showNewPassword)}
+                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                        tabIndex={-1}
+                        aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    }
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    helperText="At least 8 characters."
+                    helperText="At least 6 characters."
                     required
                   />
 

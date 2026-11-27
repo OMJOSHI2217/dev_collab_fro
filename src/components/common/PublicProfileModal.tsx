@@ -233,7 +233,7 @@ export const PublicProfileModal: React.FC = () => {
 
           {!isSelf && (
             <div>
-              {connectionStatus === 'none' && (
+              {(connectionStatus === 'none' || connectionStatus === 'declined') && (
                 <Button
                   variant="primary"
                   size="md"
@@ -247,6 +247,17 @@ export const PublicProfileModal: React.FC = () => {
               {connectionStatus === 'pending_sent' && (
                 <Button variant="secondary" size="md" disabled icon={<Clock className="w-4 h-4 text-amber-500" />}>
                   Request Pending
+                </Button>
+              )}
+
+              {connectionStatus === 'pending_received' && (
+                <Button 
+                  variant="primary" 
+                  size="md" 
+                  icon={<UserPlus className="w-4 h-4" />}
+                  onClick={() => openSendRequestModal(user)}
+                >
+                  Respond to Request
                 </Button>
               )}
 
