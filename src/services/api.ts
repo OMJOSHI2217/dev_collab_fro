@@ -11,7 +11,7 @@ export async function checkBackendHealth(): Promise<{ status: string; mysqlConne
       const data = await res.json();
       return { ...data, supabaseConnected: supabaseOk };
     }
-  } catch {}
+  } catch { }
 
   if (supabaseOk) {
     return { status: 'ok', mysqlConnected: true, supabaseConnected: true };
@@ -65,7 +65,7 @@ export const api = {
 
   async updateProfile(id: string, updates: any) {
     if (isSupabaseConfigured()) {
-      supabaseService.updateProfile(id, updates).catch(() => {});
+      supabaseService.updateProfile(id, updates).catch(() => { });
     }
 
     try {
@@ -82,7 +82,7 @@ export const api = {
 
   async updateAvatar(id: string, avatar: string) {
     if (isSupabaseConfigured()) {
-      supabaseService.updateAvatar(id, avatar).catch(() => {});
+      supabaseService.updateAvatar(id, avatar).catch(() => { });
     }
 
     try {
@@ -103,7 +103,7 @@ export const api = {
       try {
         const sRes = await supabaseService.getDevelopers();
         if (sRes.developers && sRes.developers.length > 0) return sRes;
-      } catch {}
+      } catch { }
     }
 
     const query = new URLSearchParams(params as any).toString();
@@ -117,7 +117,7 @@ export const api = {
       try {
         const sRes = await supabaseService.getConnectionRequests(userId);
         if (sRes.requests && sRes.requests.length > 0) return sRes;
-      } catch {}
+      } catch { }
     }
 
     const res = await fetch(`${API_BASE}/connections/requests?userId=${encodeURIComponent(userId)}`);
@@ -126,7 +126,7 @@ export const api = {
 
   async sendConnectionRequest(data: { fromUserId: string; toUserId: string; message?: string; projectInterest?: string }) {
     if (isSupabaseConfigured()) {
-      supabaseService.sendConnectionRequest(data).catch(() => {});
+      supabaseService.sendConnectionRequest(data).catch(() => { });
     }
 
     const res = await fetch(`${API_BASE}/connections/requests`, {
@@ -139,7 +139,7 @@ export const api = {
 
   async updateConnectionRequest(id: string, status: 'accepted' | 'declined') {
     if (isSupabaseConfigured()) {
-      supabaseService.updateConnectionRequest(id, status).catch(() => {});
+      supabaseService.updateConnectionRequest(id, status).catch(() => { });
     }
 
     const res = await fetch(`${API_BASE}/connections/requests/${encodeURIComponent(id)}`, {
@@ -156,7 +156,7 @@ export const api = {
       try {
         const sRes = await supabaseService.getProjects();
         if (sRes.projects && sRes.projects.length > 0) return sRes;
-      } catch {}
+      } catch { }
     }
 
     const res = await fetch(`${API_BASE}/projects`);
