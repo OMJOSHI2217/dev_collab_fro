@@ -643,48 +643,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
       return c;
     }));
-
-    // Simulate smart developer auto-reply for direct 1-on-1 chats
-    if (targetConv && targetConv.type !== 'project') {
-      const recipient = targetConv.participant;
-      setTimeout(() => {
-        const replyResponses = [
-          `Thanks for sending that over! I just inspected the architecture and it aligns really well with what we need.`,
-          `Great point. Let me pull the branch down and test the Docker container locally.`,
-          `Looks solid! I'll review the pull request and post comments on GitHub shortly.`,
-          `Awesome! Let's schedule a 20-min sync call to review the API endpoints.`
-        ];
-        const randomReply = replyResponses[Math.floor(Math.random() * replyResponses.length)];
-
-        const autoReplyMsg: Message = {
-          id: `msg_reply_${Date.now()}`,
-          conversationId,
-          senderId: recipient.id,
-          senderName: recipient.name,
-          senderAvatar: recipient.avatar,
-          text: randomReply,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          isRead: false
-        };
-
-        setMessagesMap(mPrev => ({
-          ...mPrev,
-          [conversationId]: [...(mPrev[conversationId] || []), autoReplyMsg]
-        }));
-
-        setConversations(cPrev => cPrev.map(conv => {
-          if (conv.id === conversationId) {
-            return {
-              ...conv,
-              lastMessage: autoReplyMsg,
-              unreadCount: conv.id === activeConversationId ? 0 : conv.unreadCount + 1,
-              updatedAt: 'Just now'
-            };
-          }
-          return conv;
-        }));
-      }, 2500);
-    }
   };
 
   const openProjectChat = (projectId: string) => {
