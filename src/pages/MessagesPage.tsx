@@ -83,8 +83,21 @@ export const MessagesPage: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Filter conversations
-  const filteredConversations = conversations.filter(c => {
+  // Filter and deduplicate conversations so each developer/project appears only once
+  const uniqueConversations = Array.from(
+    conversations.reduce((acc, c) => {
+      const key = c.type === 'project'
+        ? `proj:${c.projectId || c.id}`
+        : `direct:${c.participant?.id || c.participantIds?.find(id => id !== currentUser.id) || c.id}`;
+      const existing = acc.get(key);
+      if (!existing || (c.id.startsWith('conv_direct_') && !existing.id.startsWith('conv_direct_'))) {
+        acc.set(key, c);
+      }
+      return acc;
+    }, new Map<string, typeof conversations[number]>()).values()
+  );
+
+  const filteredConversations = uniqueConversations.filter(c => {
     const q = conversationSearch.toLowerCase();
     const matchesSearch = c.participant.name.toLowerCase().includes(q) ||
       c.participant.role.toLowerCase().includes(q) ||

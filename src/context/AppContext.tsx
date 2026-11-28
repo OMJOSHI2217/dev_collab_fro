@@ -128,6 +128,31 @@ interface AppContextType {
   isBackendConnected: boolean;
 }
 
+const deduplicateConversations = (list: Conversation[], myUserId?: string): Conversation[] => {
+  const byKey = new Map<string, Conversation>();
+  for (const c of list) {
+    const key =
+      c.type === 'project'
+        ? `proj:${c.projectId || c.id}`
+        : `direct:${c.participant?.id || c.participantIds?.find(id => id !== myUserId) || c.id}`;
+
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, c);
+    } else {
+      // Prefer deterministic conv_direct_ IDs or conversations with a lastMessage
+      const cIsDeterministic = c.id.startsWith('conv_direct_');
+      const existingIsDeterministic = existing.id.startsWith('conv_direct_');
+      if (cIsDeterministic && !existingIsDeterministic) {
+        byKey.set(key, { ...existing, ...c, lastMessage: c.lastMessage || existing.lastMessage });
+      } else if (!existing.lastMessage && c.lastMessage) {
+        byKey.set(key, { ...existing, ...c });
+      }
+    }
+  }
+  return Array.from(byKey.values());
+};
+
 const safeSetStorage = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -312,7 +337,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Messages & Conversations state
   const [conversations, setConversations] = useState<Conversation[]>(() => {
     const saved = localStorage.getItem('devcollab_conversations');
-    return saved ? JSON.parse(saved) : MOCK_CONVERSATIONS;
+    const raw: Conversation[] = saved ? JSON.parse(saved) : MOCK_CONVERSATIONS;
+    return deduplicateConversations(raw, currentUser?.id);
   });
 
   const [messagesMap, setMessagesMap] = useState<Record<string, Message[]>>(() => {
@@ -342,7 +368,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             const existing = map.get(remote.id);
             map.set(remote.id, existing ? { ...existing, ...remote, unreadCount: existing.unreadCount } : remote);
           });
-          return Array.from(map.values());
+          return deduplicateConversations(Array.from(map.values()), currentUser?.id);
         });
       }
 
