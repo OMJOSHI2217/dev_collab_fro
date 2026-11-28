@@ -65,7 +65,9 @@ export const api = {
 
   async updateProfile(id: string, updates: any) {
     if (isSupabaseConfigured()) {
-      supabaseService.updateProfile(id, updates).catch(() => { });
+      try {
+        return await supabaseService.updateProfile(id, updates);
+      } catch { }
     }
 
     try {
@@ -74,6 +76,7 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates)
       });
+      if (!res.ok) return { success: false };
       return await res.json();
     } catch {
       return { success: true };
@@ -82,7 +85,9 @@ export const api = {
 
   async updateAvatar(id: string, avatar: string) {
     if (isSupabaseConfigured()) {
-      supabaseService.updateAvatar(id, avatar).catch(() => { });
+      try {
+        return await supabaseService.updateAvatar(id, avatar);
+      } catch { }
     }
 
     try {
@@ -91,6 +96,7 @@ export const api = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ avatar })
       });
+      if (!res.ok) return { success: false };
       return await res.json();
     } catch {
       return { success: true };
@@ -101,8 +107,7 @@ export const api = {
   async getDevelopers(params?: { search?: string; role?: string; location?: string }) {
     if (isSupabaseConfigured()) {
       try {
-        const sRes = await supabaseService.getDevelopers();
-        if (sRes.developers && sRes.developers.length > 0) return sRes;
+        return await supabaseService.getDevelopers();
       } catch { }
     }
 
@@ -115,39 +120,57 @@ export const api = {
   async getConnectionRequests(userId: string) {
     if (isSupabaseConfigured()) {
       try {
-        const sRes = await supabaseService.getConnectionRequests(userId);
-        if (sRes.requests && sRes.requests.length > 0) return sRes;
+        return await supabaseService.getConnectionRequests(userId);
       } catch { }
     }
 
-    const res = await fetch(`${API_BASE}/connections/requests?userId=${encodeURIComponent(userId)}`);
-    return res.json();
+    try {
+      const res = await fetch(`${API_BASE}/connections/requests?userId=${encodeURIComponent(userId)}`);
+      if (!res.ok) return { requests: [] };
+      return await res.json();
+    } catch {
+      return { requests: [] };
+    }
   },
 
   async sendConnectionRequest(data: { fromUserId: string; toUserId: string; message?: string; projectInterest?: string }) {
     if (isSupabaseConfigured()) {
-      supabaseService.sendConnectionRequest(data).catch(() => { });
+      try {
+        return await supabaseService.sendConnectionRequest(data);
+      } catch { }
     }
 
-    const res = await fetch(`${API_BASE}/connections/requests`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return res.json();
+    try {
+      const res = await fetch(`${API_BASE}/connections/requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) return { success: false };
+      return await res.json();
+    } catch {
+      return { success: false };
+    }
   },
 
   async updateConnectionRequest(id: string, status: 'accepted' | 'declined') {
     if (isSupabaseConfigured()) {
-      supabaseService.updateConnectionRequest(id, status).catch(() => { });
+      try {
+        return await supabaseService.updateConnectionRequest(id, status);
+      } catch { }
     }
 
-    const res = await fetch(`${API_BASE}/connections/requests/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status })
-    });
-    return res.json();
+    try {
+      const res = await fetch(`${API_BASE}/connections/requests/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      if (!res.ok) return { success: false };
+      return await res.json();
+    } catch {
+      return { success: false };
+    }
   },
 
   // Projects
@@ -236,7 +259,9 @@ export const api = {
 
   async sendMessage(data: any) {
     if (isSupabaseConfigured()) {
-      supabaseService.sendMessage(data).catch(() => { });
+      try {
+        return await supabaseService.sendMessage(data);
+      } catch { }
     }
 
     try {

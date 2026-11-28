@@ -128,6 +128,22 @@ interface AppContextType {
   isBackendConnected: boolean;
 }
 
+const safeSetStorage = (key: string, value: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Strip large inline base64 images if localStorage quota is exceeded
+    try {
+      const compact = JSON.stringify(value, (_k, v) =>
+        typeof v === 'string' && v.startsWith('data:image/') && v.length > 4096 ? '' : v
+      );
+      localStorage.setItem(key, compact);
+    } catch {
+      // Ignore if storage is completely full; cloud state in Supabase remains intact
+    }
+  }
+};
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -219,7 +235,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
 
   useEffect(() => {
-    localStorage.setItem('devcollab_current_user', JSON.stringify(currentUser));
+    safeSetStorage('devcollab_current_user', currentUser);
   }, [currentUser]);
 
   const updateCurrentUser = (updates: Partial<User>) => {
@@ -258,7 +274,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
 
   useEffect(() => {
-    localStorage.setItem('devcollab_developers', JSON.stringify(developers));
+    safeSetStorage('devcollab_developers', developers);
   }, [developers]);
 
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -276,7 +292,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const res = await api.getConnectionRequests(uid);
       if (res?.requests && Array.isArray(res.requests)) {
         setConnectionRequests(res.requests);
-        localStorage.setItem('devcollab_requests', JSON.stringify(res.requests));
+        safeSetStorage('devcollab_requests', res.requests);
       }
     } catch (err) {
       console.warn('Failed to fetch connection requests from MySQL:', err);
@@ -290,7 +306,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, [currentUser?.id, isBackendConnected]);
 
   useEffect(() => {
-    localStorage.setItem('devcollab_requests', JSON.stringify(connectionRequests));
+    safeSetStorage('devcollab_requests', connectionRequests);
   }, [connectionRequests]);
 
   // Messages & Conversations state
@@ -307,11 +323,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [activeConversationId, setActiveConversationId] = useState<string | null>('conv_1');
 
   useEffect(() => {
-    localStorage.setItem('devcollab_conversations', JSON.stringify(conversations));
+    safeSetStorage('devcollab_conversations', conversations);
   }, [conversations]);
 
   useEffect(() => {
-    localStorage.setItem('devcollab_messages_map', JSON.stringify(messagesMap));
+    safeSetStorage('devcollab_messages_map', messagesMap);
   }, [messagesMap]);
 
   const syncConversationsAndMessages = async (convIdToFetch?: string | null) => {
@@ -370,7 +386,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
 
   useEffect(() => {
-    localStorage.setItem('devcollab_projects', JSON.stringify(projects));
+    safeSetStorage('devcollab_projects', projects);
   }, [projects]);
 
   const [projectHistory, setProjectHistory] = useState<ProjectHistoryItem[]>(() => {
@@ -379,7 +395,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
 
   useEffect(() => {
-    localStorage.setItem('devcollab_project_history', JSON.stringify(projectHistory));
+    safeSetStorage('devcollab_project_history', projectHistory);
   }, [projectHistory]);
 
   // Notifications & Toasts
@@ -1091,7 +1107,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setIsAuthenticated(true);
         setIsBackendConnected(true);
         localStorage.setItem('devcollab_auth', 'true');
-        localStorage.setItem('devcollab_current_user', JSON.stringify(authedUser));
+        safeSetStorage('devcollab_current_user', authedUser);
         fetchConnectionRequests(authedUser.id);
 
         // Check whether user profile is complete (city, country, skills, bio)
@@ -1139,7 +1155,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setCurrentUser(foundUser);
     setIsAuthenticated(true);
     localStorage.setItem('devcollab_auth', 'true');
-    localStorage.setItem('devcollab_current_user', JSON.stringify(foundUser));
+    safeSetStorage('devcollab_current_user', foundUser);
 
     // Check whether user profile is complete (city, country, skills, bio)
     const isProfileComplete = Boolean(
