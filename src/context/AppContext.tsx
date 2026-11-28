@@ -360,33 +360,61 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (!currentUser?.id) return;
     try {
       const convRes = await api.getConversations(currentUser.id);
-      if (convRes?.conversations && Array.isArray(convRes.conversations) && convRes.conversations.length > 0) {
+      const isRealUser = currentUser.id !== 'user_current';
+      const mockConvIds = new Set(['conv_1', 'conv_2', 'conv_3', 'conv_proj_1']);
+
+      let nextActiveId = convIdToFetch || activeConversationId;
+
+      if (convRes?.conversations && Array.isArray(convRes.conversations)) {
+        let mergedList: Conversation[] = [];
         setConversations(prev => {
           const map = new Map<string, Conversation>();
-          prev.forEach(c => map.set(c.id, c));
+          prev.forEach(c => {
+            // For real registered users, drop leftover mock conversations
+            if (isRealUser && mockConvIds.has(c.id)) return;
+            // Drop old non-deterministic direct convs if a remote one exists for the same participant
+            map.set(c.id, c);
+          });
           convRes.conversations.forEach((remote: Conversation) => {
             const existing = map.get(remote.id);
             map.set(remote.id, existing ? { ...existing, ...remote, unreadCount: existing.unreadCount } : remote);
           });
-          return deduplicateConversations(Array.from(map.values()), currentUser?.id);
+          mergedList = deduplicateConversations(Array.from(map.values()), currentUser?.id);
+          return mergedList;
         });
-      }
 
-      const targetConvId = convIdToFetch || activeConversationId;
-      if (targetConvId) {
-        const msgRes = await api.getMessages(targetConvId);
-        if (msgRes?.messages && Array.isArray(msgRes.messages) && msgRes.messages.length > 0) {
-          setMessagesMap(prev => {
-            const existingMsgs = prev[targetConvId] || [];
-            const msgMap = new Map<string, Message>();
-            existingMsgs.forEach(m => msgMap.set(m.id, m));
-            msgRes.messages.forEach((m: Message) => msgMap.set(m.id, m));
-            return {
-              ...prev,
-              [targetConvId]: Array.from(msgMap.values())
-            };
-          });
+        if (isRealUser && (!nextActiveId || mockConvIds.has(nextActiveId)) && convRes.conversations.length > 0) {
+          nextActiveId = convRes.conversations[0].id;
+          setActiveConversationId(nextActiveId);
         }
+
+        // Fetch messages for active conversation + any remote conversations
+        const idsToFetch = Array.from(
+          new Set([
+            ...(nextActiveId && !mockConvIds.has(nextActiveId) ? [nextActiveId] : []),
+            ...convRes.conversations.map((c: Conversation) => c.id)
+          ])
+        );
+
+        await Promise.all(
+          idsToFetch.map(async cid => {
+            try {
+              const msgRes = await api.getMessages(cid);
+              if (msgRes?.messages && Array.isArray(msgRes.messages)) {
+                setMessagesMap(prev => {
+                  const existingMsgs = prev[cid] || [];
+                  const msgMap = new Map<string, Message>();
+                  existingMsgs.forEach(m => msgMap.set(m.id, m));
+                  msgRes.messages.forEach((m: Message) => msgMap.set(m.id, m));
+                  return {
+                    ...prev,
+                    [cid]: Array.from(msgMap.values())
+                  };
+                });
+              }
+            } catch { }
+          })
+        );
       }
     } catch { }
   };
@@ -626,15 +654,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       };
       setNotifications(prev => [notif, ...prev]);
 
-      const existingConv = conversations.find(c => c.participantIds.includes(partner.id));
+      const sortedIds = [currentUser.id, partner.id].sort();
+      const canonConvId = `conv_direct_${sortedIds[0]}_${sortedIds[1]}`.slice(0, 64);
+      const existingConv = conversations.find(
+        c => c.id === canonConvId || (c.type !== 'project' && c.participantIds.includes(partner.id))
+      );
       if (!existingConv) {
         const newConv: Conversation = {
-          id: `conv_${Date.now()}`,
+          id: canonConvId,
+          type: 'direct',
           participantIds: [currentUser.id, partner.id],
           participant: partner,
           lastMessage: {
             id: `msg_${Date.now()}`,
-            conversationId: `conv_${Date.now()}`,
+            conversationId: canonConvId,
             senderId: partner.id,
             text: `Connection accepted! Looking forward to collaborating.`,
             timestamp: 'Just now',
@@ -646,7 +679,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setConversations(prev => [newConv, ...prev]);
         setMessagesMap(prev => ({
           ...prev,
-          [newConv.id]: [newConv.lastMessage!]
+          [canonConvId]: [newConv.lastMessage!]
         }));
       }
     }
@@ -674,14 +707,37 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const sortedIds = [currentUser.id, targetUserId].sort();
     const deterministicId = `conv_direct_${sortedIds[0]}_${sortedIds[1]}`.slice(0, 64);
 
-    const existing = conversations.find(
-      c => c.id === deterministicId || (c.type !== 'project' && c.participantIds.includes(targetUserId))
-    );
-    if (existing) {
-      setActiveConversationId(existing.id);
+    const existingExact = conversations.find(c => c.id === deterministicId);
+    if (existingExact) {
+      setActiveConversationId(deterministicId);
       setCurrentView('messages');
-      syncConversationsAndMessages(existing.id);
-      return existing.id;
+      syncConversationsAndMessages(deterministicId);
+      return deterministicId;
+    }
+
+    // Upgrade any legacy non-deterministic direct chat for this user to deterministicId
+    const legacyConv = conversations.find(
+      c => c.type !== 'project' && (c.participantIds.includes(targetUserId) || c.participant?.id === targetUserId)
+    );
+    if (legacyConv) {
+      setConversations(prev =>
+        deduplicateConversations(
+          prev.map(c => (c.id === legacyConv.id ? { ...c, id: deterministicId, type: 'direct' } : c)),
+          currentUser.id
+        )
+      );
+      setMessagesMap(prev => {
+        const legacyMsgs = prev[legacyConv.id] || [];
+        const existingMsgs = prev[deterministicId] || [];
+        return {
+          ...prev,
+          [deterministicId]: [...existingMsgs, ...legacyMsgs.map(m => ({ ...m, conversationId: deterministicId }))]
+        };
+      });
+      setActiveConversationId(deterministicId);
+      setCurrentView('messages');
+      syncConversationsAndMessages(deterministicId);
+      return deterministicId;
     }
 
     if (!partner) return '';
@@ -743,8 +799,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }));
 
     // Persist message to Supabase / Backend so the recipient receives it
+    const compactAvatar =
+      currentUser.avatar && currentUser.avatar.startsWith('data:image/') && currentUser.avatar.length > 4096
+        ? undefined
+        : currentUser.avatar;
+
     api.sendMessage({
       ...newMessage,
+      senderAvatar: compactAvatar,
       type: targetConv?.type || 'direct',
       projectId: targetConv?.projectId,
       projectName: targetConv?.projectName,
