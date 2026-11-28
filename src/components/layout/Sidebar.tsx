@@ -204,7 +204,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
   return (
     <>
       {/* Desktop permanent sidebar: fixed position on scroll */}
-      <aside className="hidden lg:block shrink-0 sticky top-16 h-[calc(100vh-4rem)] z-30 w-68">
+      <aside className="hidden lg:block shrink-0 fixed top-16 bottom-0 left-0 w-64 z-30">
         {sidebarContent}
       </aside>
 

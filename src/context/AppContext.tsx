@@ -314,6 +314,55 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     localStorage.setItem('devcollab_messages_map', JSON.stringify(messagesMap));
   }, [messagesMap]);
 
+  const syncConversationsAndMessages = async (convIdToFetch?: string | null) => {
+    if (!currentUser?.id) return;
+    try {
+      const convRes = await api.getConversations(currentUser.id);
+      if (convRes?.conversations && Array.isArray(convRes.conversations) && convRes.conversations.length > 0) {
+        setConversations(prev => {
+          const map = new Map<string, Conversation>();
+          prev.forEach(c => map.set(c.id, c));
+          convRes.conversations.forEach((remote: Conversation) => {
+            const existing = map.get(remote.id);
+            map.set(remote.id, existing ? { ...existing, ...remote, unreadCount: existing.unreadCount } : remote);
+          });
+          return Array.from(map.values());
+        });
+      }
+
+      const targetConvId = convIdToFetch || activeConversationId;
+      if (targetConvId) {
+        const msgRes = await api.getMessages(targetConvId);
+        if (msgRes?.messages && Array.isArray(msgRes.messages) && msgRes.messages.length > 0) {
+          setMessagesMap(prev => {
+            const existingMsgs = prev[targetConvId] || [];
+            const msgMap = new Map<string, Message>();
+            existingMsgs.forEach(m => msgMap.set(m.id, m));
+            msgRes.messages.forEach((m: Message) => msgMap.set(m.id, m));
+            return {
+              ...prev,
+              [targetConvId]: Array.from(msgMap.values())
+            };
+          });
+        }
+      }
+    } catch { }
+  };
+
+  useEffect(() => {
+    if (isBackendConnected && isAuthenticated && currentUser?.id) {
+      syncConversationsAndMessages(activeConversationId);
+    }
+  }, [isBackendConnected, isAuthenticated, currentUser?.id, activeConversationId]);
+
+  useEffect(() => {
+    if (!isBackendConnected || !isAuthenticated || currentView !== 'messages') return;
+    const interval = setInterval(() => {
+      syncConversationsAndMessages(activeConversationId);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [isBackendConnected, isAuthenticated, currentView, activeConversationId, currentUser?.id]);
+
   // Projects state
   const [projects, setProjects] = useState<Project[]>(() => {
     const saved = localStorage.getItem('devcollab_projects');
@@ -579,19 +628,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Messaging actions
   const startConversationWithUser = (targetUserId: string): string => {
-    const existing = conversations.find(c => c.participantIds.includes(targetUserId));
+    const partner = developers.find(d => d.id === targetUserId);
+    const sortedIds = [currentUser.id, targetUserId].sort();
+    const deterministicId = `conv_direct_${sortedIds[0]}_${sortedIds[1]}`.slice(0, 64);
+
+    const existing = conversations.find(
+      c => c.id === deterministicId || (c.type !== 'project' && c.participantIds.includes(targetUserId))
+    );
     if (existing) {
       setActiveConversationId(existing.id);
       setCurrentView('messages');
+      syncConversationsAndMessages(existing.id);
       return existing.id;
     }
 
-    const partner = developers.find(d => d.id === targetUserId);
     if (!partner) return '';
 
-    const newConvId = `conv_${Date.now()}`;
     const newConv: Conversation = {
-      id: newConvId,
+      id: deterministicId,
+      type: 'direct',
       participantIds: [currentUser.id, partner.id],
       participant: partner,
       unreadCount: 0,
@@ -601,12 +656,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setConversations(prev => [newConv, ...prev]);
     setMessagesMap(prev => ({
       ...prev,
-      [newConvId]: []
+      [deterministicId]: prev[deterministicId] || []
     }));
-    setActiveConversationId(newConvId);
+    setActiveConversationId(deterministicId);
     setCurrentView('messages');
+    syncConversationsAndMessages(deterministicId);
     addToast(`Conversation started with ${partner.name}`, 'info');
-    return newConvId;
+    return deterministicId;
   };
 
   const sendMessage = (conversationId: string, text: string, attachments?: MessageAttachment[]) => {
@@ -616,7 +672,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const assignedRole = targetConv?.projectRoles?.[currentUser.id] || (targetConv?.type === 'project' ? 'Lead Architect' : undefined);
 
     const newMessage: Message = {
-      id: `msg_${Date.now()}`,
+      id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       conversationId,
       senderId: currentUser.id,
       senderName: currentUser.name,
@@ -643,6 +699,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
       return c;
     }));
+
+    // Persist message to Supabase / Backend so the recipient receives it
+    api.sendMessage({
+      ...newMessage,
+      type: targetConv?.type || 'direct',
+      projectId: targetConv?.projectId,
+      projectName: targetConv?.projectName,
+      projectContext: targetConv?.projectContext,
+      participantIds: targetConv?.participantIds || [currentUser.id]
+    }).catch(() => { });
   };
 
   const openProjectChat = (projectId: string) => {

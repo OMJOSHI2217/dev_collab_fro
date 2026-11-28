@@ -107,13 +107,13 @@ const AppContent: React.FC = () => {
         onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)}
       />
 
-      <div className="flex-1 flex w-full min-w-0 overflow-x-hidden">
+      <div className="flex-1 flex w-full min-w-0 overflow-x-clip">
         <Sidebar
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
-        <main className="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 w-full overflow-x-hidden">
+        <main className="flex-1 min-w-0 lg:ml-64 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 overflow-x-clip">
           {renderCurrentView()}
         </main>
       </div>

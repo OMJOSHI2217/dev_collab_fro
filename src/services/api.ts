@@ -154,13 +154,17 @@ export const api = {
   async getProjects() {
     if (isSupabaseConfigured()) {
       try {
-        const sRes = await supabaseService.getProjects();
-        if (sRes.projects && sRes.projects.length > 0) return sRes;
+        return await supabaseService.getProjects();
       } catch { }
     }
 
-    const res = await fetch(`${API_BASE}/projects`);
-    return res.json();
+    try {
+      const res = await fetch(`${API_BASE}/projects`);
+      if (!res.ok) return { projects: [] };
+      return await res.json();
+    } catch {
+      return { projects: [] };
+    }
   },
 
   async createProject(project: any) {
@@ -182,28 +186,70 @@ export const api = {
   },
 
   async getProjectHistory() {
-    const res = await fetch(`${API_BASE}/projects/history/all`);
-    return res.json();
+    if (isSupabaseConfigured()) {
+      try {
+        return await supabaseService.getProjectHistory();
+      } catch { }
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/projects/history/all`);
+      if (!res.ok) return { history: [] };
+      return await res.json();
+    } catch {
+      return { history: [] };
+    }
   },
 
   // Messages & Project Chats
   async getConversations(userId: string) {
-    const res = await fetch(`${API_BASE}/messages/conversations?userId=${encodeURIComponent(userId)}`);
-    return res.json();
+    if (isSupabaseConfigured()) {
+      try {
+        return await supabaseService.getConversations(userId);
+      } catch { }
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/messages/conversations?userId=${encodeURIComponent(userId)}`);
+      if (!res.ok) return { conversations: [] };
+      return await res.json();
+    } catch {
+      return { conversations: [] };
+    }
   },
 
   async getMessages(conversationId: string) {
-    const res = await fetch(`${API_BASE}/messages/conversations/${encodeURIComponent(conversationId)}/messages`);
-    return res.json();
+    if (isSupabaseConfigured()) {
+      try {
+        return await supabaseService.getMessages(conversationId);
+      } catch { }
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/messages/conversations/${encodeURIComponent(conversationId)}/messages`);
+      if (!res.ok) return { messages: [] };
+      return await res.json();
+    } catch {
+      return { messages: [] };
+    }
   },
 
   async sendMessage(data: any) {
-    const res = await fetch(`${API_BASE}/messages/messages`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return res.json();
+    if (isSupabaseConfigured()) {
+      supabaseService.sendMessage(data).catch(() => { });
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/messages/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) return { success: true };
+      return await res.json();
+    } catch {
+      return { success: true };
+    }
   },
 
   async assignProjectRole(data: { projectId: string; userId: string; newRole: string; senderName?: string }) {

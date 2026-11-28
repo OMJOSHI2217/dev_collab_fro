@@ -1,5 +1,5 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config/env';
-import { User, Project, ConnectionRequest } from '../types';
+import { User, Project, ConnectionRequest, Conversation, Message, ProjectHistoryItem } from '../types';
 
 export const isSupabaseConfigured = (): boolean => {
   return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.includes('your-project-id'));
@@ -282,8 +282,211 @@ export const supabaseService = {
       body: JSON.stringify({ avatar, updated_at: new Date().toISOString() })
     });
     return { success: res.ok };
+  },
+
+  // Project History
+  async getProjectHistory(): Promise<{ history: ProjectHistoryItem[] }> {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/project_history?select=*&order=created_at.desc`, {
+      headers: supabaseHeaders()
+    });
+    if (!res.ok) return { history: [] };
+    const rows = await res.json();
+    const history: ProjectHistoryItem[] = rows.map((h: any) => ({
+      id: h.id,
+      title: h.title,
+      tagline: h.tagline || '',
+      description: h.description || '',
+      completedDate: h.completed_date || 'Recently',
+      liveUrl: h.live_url || '',
+      githubUrl: h.github_url || '',
+      technologies: Array.isArray(h.technologies) ? h.technologies : [],
+      collaborators: Array.isArray(h.collaborators) ? h.collaborators : [],
+      testimonial: h.testimonial || { quote: '', author: '', authorRole: '' },
+      metrics: h.metrics || {}
+    }));
+    return { history };
+  },
+
+  // Conversations for a user
+  async getConversations(userId: string): Promise<{ conversations: Conversation[] }> {
+    const partRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/conversation_participants?user_id=eq.${encodeURIComponent(userId)}&select=conversation_id`,
+      { headers: supabaseHeaders() }
+    );
+    if (!partRes.ok) return { conversations: [] };
+    const partRows = await partRes.json();
+    if (!Array.isArray(partRows) || partRows.length === 0) return { conversations: [] };
+
+    const convIds = partRows.map((p: any) => p.conversation_id).filter(Boolean);
+    const inClause = convIds.map((id: string) => `"${id}"`).join(',');
+
+    const [convRes, msgRes] = await Promise.all([
+      fetch(
+        `${SUPABASE_URL}/rest/v1/conversations?id=in.(${inClause})&select=*,conversation_participants(user_id,users(*))&order=updated_at.desc`,
+        { headers: supabaseHeaders() }
+      ),
+      fetch(
+        `${SUPABASE_URL}/rest/v1/messages?conversation_id=in.(${inClause})&order=created_at.desc&limit=100`,
+        { headers: supabaseHeaders() }
+      )
+    ]);
+
+    if (!convRes.ok) return { conversations: [] };
+    const convRows = await convRes.json();
+    const msgRows = msgRes.ok ? await msgRes.json() : [];
+
+    const conversations: Conversation[] = convRows.map((c: any) => {
+      const participantsList: User[] = (c.conversation_participants || [])
+        .map((cp: any) => (cp.users ? formatSupabaseUser(cp.users) : null))
+        .filter(Boolean);
+      const participantIds: string[] = (c.conversation_participants || []).map((cp: any) => cp.user_id);
+      const otherParticipant = participantsList.find(u => u.id !== userId) || participantsList[0] || {
+        id: participantIds.find(id => id !== userId) || userId,
+        name: c.project_name || 'Developer',
+        username: 'dev',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
+        role: 'Fullstack Developer',
+        specialization: '',
+        experienceLevel: 'Mid-Level (2-5 yrs)',
+        yearsOfExperience: 2,
+        bio: '',
+        city: '',
+        country: '',
+        skills: [],
+        preferredCollaboratorRoles: [],
+        availability: 'Full-Time Available',
+        socialLinks: {},
+        projectsCount: 0,
+        connectionsCount: 0,
+        joinedDate: 'Recently'
+      } as User;
+
+      const latestMsgRow = Array.isArray(msgRows)
+        ? msgRows.find((m: any) => m.conversation_id === c.id)
+        : undefined;
+
+      return {
+        id: c.id,
+        type: c.type || 'direct',
+        projectId: c.project_id || undefined,
+        projectName: c.project_name || undefined,
+        projectContext: c.project_context || undefined,
+        projectRoles: c.project_roles || undefined,
+        participantIds,
+        participant: otherParticipant,
+        participants: participantsList,
+        lastMessage: latestMsgRow ? formatSupabaseMessage(latestMsgRow) : undefined,
+        unreadCount: 0,
+        updatedAt: c.updated_at ? new Date(c.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recently'
+      };
+    });
+
+    return { conversations };
+  },
+
+  // Messages for a conversation
+  async getMessages(conversationId: string): Promise<{ messages: Message[] }> {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/messages?conversation_id=eq.${encodeURIComponent(conversationId)}&order=created_at.asc`,
+      { headers: supabaseHeaders() }
+    );
+    if (!res.ok) return { messages: [] };
+    const rows = await res.json();
+    return { messages: rows.map(formatSupabaseMessage) };
+  },
+
+  // Send a message (creates conversation & participants if needed, then inserts message)
+  async sendMessage(data: {
+    id?: string;
+    conversationId: string;
+    senderId: string;
+    senderName?: string;
+    senderAvatar?: string;
+    projectRole?: string;
+    text: string;
+    timestamp?: string;
+    attachments?: any[];
+    isRead?: boolean;
+    isSystem?: boolean;
+    type?: 'direct' | 'project';
+    projectId?: string;
+    projectName?: string;
+    projectContext?: string;
+    participantIds?: string[];
+  }) {
+    const nowIso = new Date().toISOString();
+
+    // 1. Ensure conversation exists
+    await fetch(`${SUPABASE_URL}/rest/v1/conversations`, {
+      method: 'POST',
+      headers: {
+        ...supabaseHeaders(),
+        Prefer: 'resolution=merge-duplicates,return=representation'
+      },
+      body: JSON.stringify({
+        id: data.conversationId,
+        type: data.type || 'direct',
+        project_id: data.projectId || null,
+        project_name: data.projectName || null,
+        project_context: data.projectContext || null,
+        updated_at: nowIso
+      })
+    });
+
+    // 2. Ensure participants exist
+    const pIds = Array.from(new Set([...(data.participantIds || []), data.senderId].filter(Boolean)));
+    if (pIds.length > 0) {
+      await fetch(`${SUPABASE_URL}/rest/v1/conversation_participants?on_conflict=conversation_id,user_id`, {
+        method: 'POST',
+        headers: {
+          ...supabaseHeaders(),
+          Prefer: 'resolution=ignore-duplicates,return=minimal'
+        },
+        body: JSON.stringify(pIds.map(uid => ({ conversation_id: data.conversationId, user_id: uid })))
+      });
+    }
+
+    // 3. Insert message
+    const msgRow = {
+      id: data.id || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      conversation_id: data.conversationId,
+      sender_id: data.senderId,
+      sender_name: data.senderName || 'Developer',
+      sender_avatar: data.senderAvatar || null,
+      project_role: data.projectRole || null,
+      text: data.text,
+      timestamp: data.timestamp || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      attachments: data.attachments || [],
+      is_read: data.isRead ?? false,
+      is_system: data.isSystem ?? false,
+      created_at: nowIso
+    };
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/messages`, {
+      method: 'POST',
+      headers: supabaseHeaders(),
+      body: JSON.stringify(msgRow)
+    });
+
+    return { success: res.ok, message: formatSupabaseMessage(msgRow) };
   }
 };
+
+function formatSupabaseMessage(m: any): Message {
+  return {
+    id: m.id,
+    conversationId: m.conversation_id,
+    senderId: m.sender_id,
+    senderName: m.sender_name || 'Developer',
+    senderAvatar: m.sender_avatar || undefined,
+    projectRole: m.project_role || undefined,
+    text: m.text || '',
+    timestamp: m.timestamp || (m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''),
+    attachments: Array.isArray(m.attachments) ? m.attachments : undefined,
+    isRead: Boolean(m.is_read),
+    isSystem: Boolean(m.is_system)
+  };
+}
 
 function formatSupabaseUser(u: any): User {
   const skills = Array.isArray(u.user_skills)
